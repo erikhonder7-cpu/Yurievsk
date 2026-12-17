@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>Юрьевск — Тактическая карта «Око-Гео» · Филиал №4 «Мара»</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a href="#map-stage" class="skip-link visually-hidden">Перейти к карте</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" id="btn-sidebar-toggle" class="icon-btn mobile-only" aria-label="Открыть панель слоёв" aria-expanded="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg>
+      </button>
+      <svg class="brand-emblem" role="img" aria-label="Эмблема корпорации Новый Мир" viewBox="0 0 100 100" width="30" height="30">
+        <circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" stroke-width="5"/>
+        <path d="M12 42 Q50 10 88 42 Q50 56 12 42 Z" fill="none" stroke="currentColor" stroke-width="4.5"/>
+        <ellipse cx="50" cy="31" rx="8.5" ry="16" fill="currentColor"/>
+        <path d="M14 54 L50 74 L86 54" fill="none" stroke="currentColor" stroke-width="4.5"/>
+        <path d="M50 74 L16 88 A45 45 0 0 1 12 52 Z" fill="currentColor" opacity="0.9"/>
+        <path d="M50 74 L84 88 A45 45 0 0 0 88 52 Z" fill="currentColor" opacity="0.9"/>
+      </svg>
+      <div class="brand-text">
+        <h1>Юрьевск · «Око-Гео»</h1>
+        <p class="brand-sub">Филиал №4 «Мара» · р. Ока · ~890 500 чел. · 12 × 12 км</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions" role="toolbar" aria-label="Режимы карты и инструменты">
+      <div class="segmented" role="group" aria-label="Режим отображения">
+        <button type="button" id="mode-sat" class="seg-btn is-active" aria-pressed="true">Спутник</button>
+        <button type="button" id="mode-oko" class="seg-btn" aria-pressed="false">Око-16</button>
+      </div>
+      <button type="button" id="btn-ruler" class="tool-btn" aria-pressed="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 17L17 3l4 4L7 21H3v-4zm9-9l2 2m-5-1l2 2m-5-1l2 2"/></svg>
+        <span>Линейка</span>
+      </button>
+      <button type="button" id="btn-add-pin" class="tool-btn" aria-pressed="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5z"/></svg>
+        <span>Метка</span>
+      </button>
+      <button type="button" id="btn-help" class="icon-btn" aria-label="Справка и горячие клавиши">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 15.2a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4zm1.4-4.7c-.6.4-.8.7-.8 1.3h-1.7c0-1.2.5-1.9 1.3-2.5.7-.4 1.1-.8 1.1-1.4 0-.7-.6-1.2-1.4-1.2-.9 0-1.4.5-1.5 1.3H8.7c.1-1.7 1.4-2.8 3.2-2.8 1.9 0 3.2 1.1 3.2 2.6 0 1.2-.6 2-1.7 2.7z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside id="sidebar" class="sidebar" aria-label="Слои, фильтры и каталог локаций">
+      <div class="sidebar-section search-box">
+        <label for="search-input" class="field-label">Поиск локации или района</label>
+        <div class="search-wrap">
+          <input id="search-input" type="search" placeholder="Например: Авангард, Мара, Глотка…" autocomplete="off">
+          <button type="button" id="btn-clear-search" class="clear-btn" aria-label="Очистить поиск" hidden>×</button>
+        </div>
+      </div>
+
+      <section class="sidebar-section">
+        <h2 class="section-title">Тактические слои</h2>
+        <div class="layer-list">
+          <label class="switch-row" for="layer-markers">
+            <input id="layer-markers" type="checkbox" checked>
+            <span class="switch-name">Ключевые локации</span>
+          </label>
+          <label class="switch-row" for="layer-districts">
+            <input id="layer-districts" type="checkbox" checked>
+            <span class="switch-name">Районы города</span>
+          </label>
+          <label class="switch-row" for="layer-el">
+            <input id="layer-el" type="checkbox">
+            <span class="switch-name">Фон ЕЛ (Шкала ХЛ)</span>
+          </label>
+          <label class="switch-row" for="layer-underground">
+            <input id="layer-underground" type="checkbox">
+            <span class="switch-name">Нижний Город (подземелья)</span>
+          </label>
+          <label class="switch-row" for="layer-transport">
+            <input id="layer-transport" type="checkbox" checked>
+            <span class="switch-name">Мосты, ж/д и трамвай №4</span>
+          </label>
+          <label class="switch-row" for="layer-grid">
+            <input id="layer-grid" type="checkbox" checked>
+            <span class="switch-name">Координатная сетка (А–З)</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="sidebar-section">
+        <h2 class="section-title">Фильтр фракций</h2>
+        <div id="category-filters" class="chip-grid" role="group" aria-label="Фильтр категорий локаций"></div>
+      </section>
+
+      <section class="sidebar-section catalog-section">
+        <div class="catalog-header">
+          <h2 class="section-title">Каталог объектов</h2>
+          <span id="catalog-count" class="count-badge">0</span>
+        </div>
+        <div class="catalog-tabs" role="tablist" aria-label="Переключение списка">
+          <button type="button" role="tab" id="tab-locations" class="tab-btn is-active" aria-selected="true" aria-controls="catalog-list">Локации</button>
+          <button type="button" role="tab" id="tab-districts" class="tab-btn" aria-selected="false" aria-controls="catalog-list">Районы</button>
+          <button type="button" role="tab" id="tab-custom" class="tab-btn" aria-selected="false" aria-controls="catalog-list">Мои метки</button>
+        </div>
+        <ul id="catalog-list" class="catalog-list" role="list"></ul>
+        <div id="custom-io" class="custom-io" hidden>
+          <button type="button" id="btn-export-pins" class="mini-btn">Экспорт JSON</button>
+          <label class="mini-btn file-btn" for="import-pins-file">Импорт JSON</label>
+          <input id="import-pins-file" type="file" accept="application/json" class="visually-hidden">
+        </div>
+      </section>
+    </aside>
+
+    <main id="map-stage" class="map-stage" tabindex="-1">
+      <div id="map-viewport" class="map-viewport" aria-label="Интерактивная спутниковая карта Юрьевска">
+        <div id="map-world" class="map-world">
+          <img id="basemap-img" src="assets/yurievsk-satellite.jpg" alt="Спутниковый снимок Юрьевска на реке Оке" width="1024" height="1024" draggable="false">
+          <svg id="map-svg" class="map-svg" viewBox="0 0 1024 1024" aria-hidden="true"></svg>
+          <div id="markers-layer" class="markers-layer"></div>
+        </div>
+      </div>
+
+      <!-- Плавающий баннер активного инструмента (линейка или установка метки) -->
+      <div id="tool-banner" class="tool-banner" hidden>
+        <span id="tool-banner-text"></span>
+        <button type="button" id="btn-tool-clear" class="banner-btn" hidden>Сбросить</button>
+        <button type="button" id="btn-tool-done" class="banner-btn primary">Готово (Esc)</button>
+      </div>
+
+      <!-- Кнопки масштаба справа вверху -->
+      <div class="zoom-controls" role="group" aria-label="Управление масштабом">
+        <button type="button" id="btn-zoom-in" class="zoom-btn" aria-label="Приблизить">+</button>
+        <button type="button" id="btn-zoom-out" class="zoom-btn" aria-label="Отдалить">−</button>
+        <button type="button" id="btn-zoom-reset" class="zoom-btn zoom-text" aria-label="Сбросить масштаб">1:1</button>
+      </div>
+
+      <!-- Телеметрия «Око-16» и масштабная линейка внизу слева -->
+      <div class="hud-bottom">
+        <div class="scale-bar" aria-label="Масштабная линейка">
+          <div id="scale-line" class="scale-line"></div>
+          <span id="scale-label" class="mono">1 км</span>
+        </div>
+        <div class="telemetry" aria-label="Телеметрия точки под курсором">
+          <span class="tele-item"><span class="tele-key">Кв.</span> <strong id="tele-grid" class="mono">—</strong></span>
+          <span class="tele-item"><span class="tele-key">Коорд.</span> <strong id="tele-coords" class="mono">—</strong></span>
+          <span class="tele-item"><span class="tele-key">Фон ХЛ</span> <strong id="tele-el" class="mono el-green">1.4 ЕЛ</strong></span>
+          <span class="tele-item hide-sm"><span class="tele-key">До «Мары»</span> <strong id="tele-mara" class="mono">—</strong></span>
+          <span class="tele-item hide-md"><span class="tele-key">Район</span> <strong id="tele-district">Юрьевск</strong></span>
+        </div>
+      </div>
+
+      <!-- Карточка-досье объекта/района справа -->
+      <aside id="dossier" class="dossier" aria-label="Досье выбранного объекта" hidden>
+        <div class="dossier-head">
+          <div>
+            <div id="dossier-badge" class="dossier-badge"></div>
+            <h2 id="dossier-title" class="dossier-title"></h2>
+          </div>
+          <button type="button" id="btn-close-dossier" class="icon-btn" aria-label="Закрыть досье">×</button>
+        </div>
+        <div id="dossier-body" class="dossier-body"></div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Модальное окно создания/редактирования пользовательской метки -->
+  <dialog id="pin-dialog" class="modal-dialog" closedby="any" aria-labelledby="pin-dialog-title">
+    <form id="pin-form" method="dialog" class="modal-form">
+      <div class="modal-head">
+        <h1 id="pin-dialog-title">Новая авторская метка</h1>
+        <button type="button" id="btn-pin-cancel-x" class="icon-btn" aria-label="Закрыть окно">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-coords">Координаты на карте: <strong id="pin-coords-label" class="mono"></strong></p>
+        <div class="form-field">
+          <label for="pin-name" class="field-label">Название точки</label>
+          <input id="pin-name" name="name" type="text" required maxlength="80" placeholder="Например: Конспиративная квартира / Сцена гл. 3" autofocus>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label for="pin-cat" class="field-label">Категория</label>
+            <select id="pin-cat" name="category">
+              <option value="newworld">«Новый Мир»</option>
+              <option value="county">«Графство» и тень</option>
+              <option value="ashen">«Пепельное Сердце» и аномалии</option>
+              <option value="city" selected>Город, история и быт</option>
+              <option value="underground">Нижний Город (подземелья)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="pin-el" class="field-label">Фон (ЕЛ)</label>
+            <input id="pin-el" name="el" type="text" maxlength="32" placeholder="2.5 ЕЛ">
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="pin-control" class="field-label">Кто контролирует / персонажи</label>
+          <input id="pin-control" name="control" type="text" maxlength="100" placeholder="Например: 7-й отдел / Елена Ясина">
+        </div>
+        <div class="form-field">
+          <label for="pin-notes" class="field-label">Описание и сюжетные заметки</label>
+          <textarea id="pin-notes" name="details" rows="4" placeholder="Что здесь происходит, какие зацепки для книги или лора…"></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" id="btn-pin-cancel" class="btn-secondary">Отмена</button>
+        <button type="submit" value="save" class="btn-primary">Сохранить метку</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Справка и легенда -->
+  <dialog id="help-dialog" class="modal-dialog" closedby="any" aria-labelledby="help-dialog-title">
+    <div class="modal-form">
+      <div class="modal-head">
+        <h1 id="help-dialog-title">Справка терминала «Око-Гео»</h1>
+        <form method="dialog">
+          <button type="submit" class="icon-btn" aria-label="Закрыть справку" autofocus>×</button>
+        </form>
+      </div>
+      <div class="modal-body help-content">
+        <h2>Навигация и масштаб</h2>
+        <ul>
+          <li>Перетаскивайте карту мышью или пальцем; приближайте колесом мыши или кнопками <kbd>+</kbd> / <kbd>−</kbd>.</li>
+          <li>Масштаб снимка — <strong>12 × 12 км</strong> (реалистичный охват города на ~890 тыс. жителей + лесной периметр Базы «Мара»).</li>
+          <li>Наведите курсор на любую точку, чтобы увидеть расчётный фон по Шкале Хлощова-Ландке и расстояние до Базы «Мара».</li>
+        </ul>
+        <h2>Условные знаки</h2>
+        <ul class="legend-list">
+          <li><span class="leg-sym sym-diamond"></span> <strong>Ромб (белый)</strong> — объекты госкорпорации «Новый Мир»</li>
+          <li><span class="leg-sym sym-hex"></span> <strong>Шестиугольник (латунь)</strong> — «Графство» и теневая сторона</li>
+          <li><span class="leg-sym sym-triangle"></span> <strong>Треугольник (багровый)</strong> — «Пепельное Сердце» и опасные аномалии</li>
+          <li><span class="leg-sym sym-circle"></span> <strong>Круг (голубой)</strong> — городская инфраструктура, история и быт</li>
+          <li><span class="leg-sym sym-square"></span> <strong>Квадрат (фиолетовый)</strong> — Нижний Город (подземелья и коллекторы)</li>
+        </ul>
+        <h2>Инструменты автора</h2>
+        <ul>
+          <li><strong>Линейка (<kbd>R</kbd>):</strong> ставьте точки на карте для расчёта дистанции в км и времени хода пешком, на броневике «Щит» и вертолёте Ми-8 «Сапсан».</li>
+          <li><strong>Режим «Око-16» (<kbd>M</kbd>):</strong> переводит спутник в монохромно-янтарный режим анализатора реальности и включает карту фона ЕЛ.</li>
+          <li><strong>Свои метки:</strong> нажимайте «Метка», затем кликните на карту — заметки сохраняются в браузере и экспортируются в JSON.</li>
+        </ul>
+        <h2>Горячие клавиши</h2>
+        <p class="kbd-row"><kbd>+</kbd> / <kbd>−</kbd> масштаб · <kbd>0</kbd> сброс вида · <kbd>M</kbd> Око-16 · <kbd>U</kbd> подземелья · <kbd>G</kbd> сетка · <kbd>R</kbd> линейка · <kbd>Esc</kbd> закрыть</p>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="live-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
