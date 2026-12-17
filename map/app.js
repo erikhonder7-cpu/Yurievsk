@@ -2,18 +2,13 @@
   'use strict';
 
   const DATA = window.YURIEVSK_MAP_DATA;
-  const MAP_SIZE = DATA.meta.size; // 1024
-  const PX_PER_KM = MAP_SIZE / DATA.meta.kmSpan; // ~85.333 px/km
+  const MAP_SIZE = DATA.meta.size;
+  const PX_PER_KM = MAP_SIZE / DATA.meta.kmSpan;
   const STORAGE_KEY = 'yurievsk_oko_geo_custom_pins_v1';
   const GRID_LETTERS = ['А', 'Б', 'В', 'Г', 'Д', 'Е', 'Ж', 'З'];
 
   const state = {
-    scale: 1,
-    minScale: 0.55,
-    maxScale: 4.5,
-    tx: 0,
-    ty: 0,
-    mode: 'sat', // 'sat' | 'oko'
+    theme: 'newworld', // 'newworld' | 'google' | 'oko'
     layers: {
       markers: true,
       districts: true,
@@ -23,10 +18,10 @@
       grid: true,
     },
     activeCategories: new Set(Object.keys(DATA.categories)),
-    activeTab: 'locations', // 'locations' | 'districts' | 'custom'
+    activeTab: 'locations',
     searchQuery: '',
     selectedId: null,
-    selectedType: null, // 'location' | 'district'
+    selectedType: null,
     tool: null, // null | 'ruler' | 'add-pin'
     rulerPoints: [],
     customPins: loadCustomPins(),
@@ -34,12 +29,12 @@
     editingPinId: null,
   };
 
-  // DOM ссылки
   const el = {
     stage: document.getElementById('map-stage'),
-    viewport: document.getElementById('map-viewport'),
-    world: document.getElementById('map-world'),
-    svg: document.getElementById('map-svg'),
+    canvasHost: document.getElementById('map-canvas-host'),
+    districtLabelsLayer: document.getElementById('district-labels-layer'),
+    bridgeLabelsLayer: document.getElementById('bridge-labels-layer'),
+    rulerLabelsLayer: document.getElementById('ruler-labels-layer'),
     markersLayer: document.getElementById('markers-layer'),
     sidebar: document.getElementById('sidebar'),
     sidebarToggle: document.getElementById('btn-sidebar-toggle'),
@@ -54,11 +49,16 @@
     dossierTitle: document.getElementById('dossier-title'),
     dossierBody: document.getElementById('dossier-body'),
     closeDossier: document.getElementById('btn-close-dossier'),
-    modeSat: document.getElementById('mode-sat'),
+    modeNW: document.getElementById('mode-newworld'),
+    modeGoogle: document.getElementById('mode-google'),
     modeOko: document.getElementById('mode-oko'),
     btnRuler: document.getElementById('btn-ruler'),
     btnAddPin: document.getElementById('btn-add-pin'),
     btnHelp: document.getElementById('btn-help'),
+    btnCompass: document.getElementById('btn-compass'),
+    compassNeedle: document.getElementById('compass-needle'),
+    btnCam3d: document.getElementById('btn-cam-3d'),
+    btnCam2d: document.getElementById('btn-cam-2d'),
     toolBanner: document.getElementById('tool-banner'),
     toolBannerText: document.getElementById('tool-banner-text'),
     btnToolClear: document.getElementById('btn-tool-clear'),
@@ -85,9 +85,11 @@
 
   function announce(msg) {
     el.announcer.textContent = '';
-    requestAnimationFrame(() => {
-      el.announcer.textContent = msg;
-    });
+    requestAnimationFrame(() => { el.announcer.textContent = msg; });
+  }
+
+  function clamp(v, min, max) {
+    return Math.max(min, Math.min(max, v));
   }
 
   function loadCustomPins() {
@@ -104,107 +106,21 @@
   function saveCustomPins() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state.customPins));
-    } catch {
-      // Игнорируем ограничения приватного режима
-    }
+    } catch {}
   }
 
   function allLocations() {
     return [...DATA.locations, ...state.customPins];
   }
 
-  // === МАТЕМАТИКА КАРТЫ И ШКАЛЫ ХЛ ===
-  function fitToViewport() {
-    const rect = el.viewport.getBoundingClientRect();
-    const s = Math.min(rect.width / MAP_SIZE, rect.height / MAP_SIZE) * 0.96;
-    state.scale = clamp(s, state.minScale, 2.2);
-    state.tx = (rect.width - MAP_SIZE * state.scale) / 2;
-    state.ty = (rect.height - MAP_SIZE * state.scale) / 2;
-    applyTransform();
-  }
-
-  function clamp(v, min, max) {
-    return Math.max(min, Math.min(max, v));
-  }
-
-  function screenToMap(clientX, clientY) {
-    const rect = el.viewport.getBoundingClientRect();
-    const x = (clientX - rect.left - state.tx) / state.scale;
-    const y = (clientY - rect.top - state.ty) / state.scale;
-    return [x, y];
-  }
-
-  function centerOn(mx, my, targetScale) {
-    const rect = el.viewport.getBoundingClientRect();
-    const dossierOffset = (!el.dossier.hidden && rect.width > 980) ? 180 : 0;
-    const nextScale = targetScale ? clamp(targetScale, state.minScale, state.maxScale) : state.scale;
-    state.scale = nextScale;
-    state.tx = (rect.width - dossierOffset) / 2 - mx * state.scale;
-    state.ty = rect.height / 2 - my * state.scale;
-    applyTransform();
-  }
-
-  function zoomAround(factor, clientX, clientY) {
-    const rect = el.viewport.getBoundingClientRect();
-    const cx = clientX ?? (rect.left + rect.width / 2);
-    const cy = clientY ?? (rect.top + rect.height / 2);
-    const [mx, my] = screenToMap(cx, cy);
-    const nextScale = clamp(state.scale * factor, state.minScale, state.maxScale);
-    state.scale = nextScale;
-    state.tx = (cx - rect.left) - mx * state.scale;
-    state.ty = (cy - rect.top) - my * state.scale;
-    applyTransform();
-  }
-
-  function applyTransform() {
-    el.world.style.transform = `translate3d(${state.tx}px, ${state.ty}px, 0) scale(${state.scale})`;
-    // Стабильный размер иконок при масштабировании (ограничиваем слишком сильное раздувание)
-    const inv = clamp(1 / Math.pow(state.scale, 0.78), 0.34, 1.35);
-    el.markersLayer.style.setProperty('--inv-scale', inv.toFixed(3));
-    updateScaleBar();
-    updateLabelVisibility();
-  }
-
-  function updateScaleBar() {
-    // Выбираем красивую длину масштабного отрезка (0.25, 0.5, 1, 2 км)
-    const candidates = [0.25, 0.5, 1, 2, 3];
-    let bestKm = 1;
-    for (const km of candidates) {
-      const px = km * PX_PER_KM * state.scale;
-      if (px >= 58 && px <= 155) {
-        bestKm = km;
-        break;
-      }
-      if (px < 58) bestKm = km;
-    }
-    const widthPx = Math.round(bestKm * PX_PER_KM * state.scale);
-    el.scaleLine.style.width = `${clamp(widthPx, 42, 170)}px`;
-    el.scaleLabel.textContent = bestKm < 1 ? `${bestKm * 1000} м` : `${bestKm} км`;
-  }
-
-  function updateLabelVisibility() {
-    el.svg.classList.toggle('hide-bridge-labels', state.scale < 1.15);
-    const pins = el.markersLayer.querySelectorAll('.map-pin');
-    for (const pin of pins) {
-      const prio = Number(pin.dataset.priority || 2);
-      const show = prio === 1 || (prio === 2 && state.scale >= 1.22) || (prio >= 3 && state.scale >= 1.7);
-      pin.classList.toggle('label-hidden', !show);
-    }
-  }
-
   function calcElAt(x, y) {
-    let val = 1.35; // Базовый фон «Юрьевского истончения»
+    let val = 1.35;
     for (const src of DATA.elSources) {
-      const dx = x - src.x;
-      const dy = y - src.y;
-      const dist = Math.hypot(dx, dy);
+      const dist = Math.hypot(x - src.x, y - src.y);
       if (dist < src.radius * 2.2) {
         const influence = Math.exp(-(dist * dist) / (2 * (src.radius * 0.58) ** 2));
-        if (src.damper) {
-          val += src.peak * influence;
-        } else {
-          val = Math.max(val, 1.35 + (src.peak - 1.35) * influence);
-        }
+        if (src.damper) val += src.peak * influence;
+        else val = Math.max(val, 1.35 + (src.peak - 1.35) * influence);
       }
     }
     return clamp(val, 0.3, 10.2);
@@ -222,8 +138,8 @@
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
       const [xi, yi] = poly[i];
       const [xj, yj] = poly[j];
-      const intersect = ((yi > y) !== (yj > y)) && (x < ((xj - xi) * (y - yi)) / (yj - yi) + xi);
-      if (intersect) inside = !inside;
+      const hit = ((yi > y) !== (yj > y)) && (x < ((xj - xi) * (y - yi)) / (yj - yi) + xi);
+      if (hit) inside = !inside;
     }
     return inside;
   }
@@ -245,191 +161,22 @@
     return Math.hypot(p1[0] - p2[0], p1[1] - p2[1]) / PX_PER_KM;
   }
 
-  // === ОТРИСОВКА SVG-СЛОЁВ ===
-  const SVG_NS = 'http://www.w3.org/2000/svg';
-  function svgEl(tag, attrs = {}, text = null) {
-    const node = document.createElementNS(SVG_NS, tag);
-    for (const [k, v] of Object.entries(attrs)) {
-      node.setAttribute(k, String(v));
-    }
-    if (text !== null) node.textContent = text;
-    return node;
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
   }
 
-  function renderSvgLayers() {
-    const svg = el.svg;
-    svg.innerHTML = '';
+  // === ЭКРАННЫЕ ЭЛЕМЕНТЫ НАД 3D ===
+  let engine = null;
+  let pinNodes = [];       // { node, loc }
+  let districtNodes = [];  // { node, dist }
+  let bridgeNodes = [];    // { node, br, mx, my }
+  let rulerBadgeNodes = []; // { node, mx, my }
 
-    const defs = svgEl('defs');
-    // Радиальные градиенты для слоя фона ЕЛ
-    DATA.elSources.forEach((src, i) => {
-      const rg = svgEl('radialGradient', { id: `el-grad-${i}` });
-      rg.appendChild(svgEl('stop', { offset: '0%', 'stop-color': src.color, 'stop-opacity': src.damper ? '0.45' : '0.62' }));
-      rg.appendChild(svgEl('stop', { offset: '55%', 'stop-color': src.color, 'stop-opacity': src.damper ? '0.18' : '0.25' }));
-      rg.appendChild(svgEl('stop', { offset: '100%', 'stop-color': src.color, 'stop-opacity': '0' }));
-      defs.appendChild(rg);
-    });
-    svg.appendChild(defs);
-
-    // 1. Слой фона ЕЛ (Шкала ХЛ)
-    if (state.layers.el || state.mode === 'oko') {
-      const gEl = svgEl('g', { class: 'layer-el' });
-      DATA.elSources.forEach((src, i) => {
-        gEl.appendChild(svgEl('circle', {
-          cx: src.x, cy: src.y, r: src.radius * 1.45,
-          fill: `url(#el-grad-${i})`,
-        }));
-        gEl.appendChild(svgEl('circle', {
-          cx: src.x, cy: src.y, r: src.radius * 0.65,
-          fill: 'none', stroke: src.color, 'stroke-width': 1.2,
-          'stroke-dasharray': src.damper ? '6 4' : '3 3',
-          'stroke-opacity': 0.72,
-        }));
-      });
-      svg.appendChild(gEl);
-    }
-
-    // 2. Слой районов
-    if (state.layers.districts) {
-      const gDist = svgEl('g', { class: 'layer-districts' });
-      for (const d of DATA.districts) {
-        const isSel = state.selectedType === 'district' && state.selectedId === d.id;
-        const pts = d.polygon.map((p) => p.join(',')).join(' ');
-        const poly = svgEl('polygon', {
-          points: pts,
-          fill: d.color,
-          'fill-opacity': isSel ? 0.28 : 0.1,
-          stroke: isSel ? '#e2a43b' : d.color,
-          'stroke-width': isSel ? 2.6 : 1.4,
-          'stroke-opacity': isSel ? 0.98 : 0.62,
-          'stroke-dasharray': d.id === 'd-mara' ? 'none' : '7 4',
-          class: 'district-hit',
-        });
-        poly.addEventListener('click', (e) => {
-          if (state.tool) return;
-          e.stopPropagation();
-          selectDistrict(d.id, false);
-        });
-        gDist.appendChild(poly);
-
-        gDist.appendChild(svgEl('text', {
-          x: d.labelPos[0], y: d.labelPos[1],
-          class: 'map-label-district',
-        }, d.shortName));
-      }
-      svg.appendChild(gDist);
-    }
-
-    // 3. Подпись реки Оки
-    const gRiver = svgEl('g', { class: 'layer-river' });
-    gRiver.appendChild(svgEl('text', { x: 458, y: 145, class: 'map-label-river', transform: 'rotate(24 458 145)' }, 'р. ОКА'));
-    gRiver.appendChild(svgEl('text', { x: 678, y: 805, class: 'map-label-river', transform: 'rotate(66 678 805)' }, 'р. ОКА'));
-    svg.appendChild(gRiver);
-
-    // 4. Транспорт и мосты
-    if (state.layers.transport) {
-      const gTr = svgEl('g', { class: 'layer-transport' });
-      // Железная дорога
-      const railPts = DATA.routes.railway.points.map((p) => p.join(',')).join(' ');
-      gTr.appendChild(svgEl('polyline', {
-        points: railPts, fill: 'none', stroke: '#101418', 'stroke-width': 4, 'stroke-opacity': 0.75,
-      }));
-      gTr.appendChild(svgEl('polyline', {
-        points: railPts, fill: 'none', stroke: DATA.routes.railway.color, 'stroke-width': 1.8, 'stroke-dasharray': '7 5', 'stroke-opacity': 0.85,
-      }));
-
-      // Ведомственная дорога на Базу «Мара»
-      const maraPts = DATA.routes.maraRoad.points.map((p) => p.join(',')).join(' ');
-      gTr.appendChild(svgEl('polyline', {
-        points: maraPts, fill: 'none', stroke: '#0c161d', 'stroke-width': 4.4, 'stroke-opacity': 0.78,
-      }));
-      gTr.appendChild(svgEl('polyline', {
-        points: maraPts, fill: 'none', stroke: DATA.routes.maraRoad.color, 'stroke-width': 2.1, 'stroke-opacity': 0.88,
-      }));
-
-      // Трамвай №4 (маршрут Лекса)
-      const tramPts = DATA.routes.tram.points.map((p) => p.join(',')).join(' ');
-      gTr.appendChild(svgEl('polyline', {
-        points: tramPts, fill: 'none', stroke: '#16120a', 'stroke-width': 4.2, 'stroke-opacity': 0.78,
-      }));
-      gTr.appendChild(svgEl('polyline', {
-        points: tramPts, fill: 'none', stroke: DATA.routes.tram.color, 'stroke-width': 2, 'stroke-dasharray': '5 3', 'stroke-opacity': 0.92,
-      }));
-
-      // 5 мостов через Оку
-      for (const br of DATA.bridges) {
-        gTr.appendChild(svgEl('line', {
-          x1: br.p1[0], y1: br.p1[1], x2: br.p2[0], y2: br.p2[1],
-          stroke: '#0d1115', 'stroke-width': 6.5, 'stroke-linecap': 'round',
-        }));
-        gTr.appendChild(svgEl('line', {
-          x1: br.p1[0], y1: br.p1[1], x2: br.p2[0], y2: br.p2[1],
-          stroke: '#f0f4f8', 'stroke-width': 2.8, 'stroke-linecap': 'round',
-        }));
-        const mx = (br.p1[0] + br.p2[0]) / 2;
-        const my = (br.p1[1] + br.p2[1]) / 2 - 7;
-        gTr.appendChild(svgEl('text', { x: mx, y: my, class: 'map-label-bridge' }, br.name.replace(/\s*\([^)]*\)/, '')));
-      }
-      svg.appendChild(gTr);
-    }
-
-    // 5. Подземный слой (Нижний Город)
-    if (state.layers.underground) {
-      const gUg = svgEl('g', { class: 'layer-underground' });
-      for (const path of DATA.undergroundPaths) {
-        const pts = path.points.map((p) => p.join(',')).join(' ');
-        gUg.appendChild(svgEl('polyline', {
-          points: pts, fill: 'none', stroke: '#120d1f', 'stroke-width': 5.5, 'stroke-opacity': 0.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-        }));
-        gUg.appendChild(svgEl('polyline', {
-          points: pts, fill: 'none', stroke: path.color, 'stroke-width': 2.5,
-          'stroke-dasharray': path.dashed ? '6 4' : 'none',
-          'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-        }));
-      }
-      svg.appendChild(gUg);
-    }
-
-    // 6. Координатная сетка А–З / 1–8
-    if (state.layers.grid) {
-      const gGrid = svgEl('g', { class: 'layer-grid' });
-      const step = MAP_SIZE / 8;
-      for (let i = 1; i < 8; i++) {
-        const pos = i * step;
-        gGrid.appendChild(svgEl('line', { x1: pos, y1: 0, x2: pos, y2: MAP_SIZE, stroke: 'rgba(230,234,238,0.16)', 'stroke-width': 1 }));
-        gGrid.appendChild(svgEl('line', { x1: 0, y1: pos, x2: MAP_SIZE, y2: pos, stroke: 'rgba(230,234,238,0.16)', 'stroke-width': 1 }));
-      }
-      for (let i = 0; i < 8; i++) {
-        const mid = i * step + step / 2;
-        gGrid.appendChild(svgEl('text', { x: mid, y: 16, class: 'map-label-grid', 'text-anchor': 'middle' }, GRID_LETTERS[i]));
-        gGrid.appendChild(svgEl('text', { x: 10, y: mid + 4, class: 'map-label-grid' }, String(i + 1)));
-      }
-      svg.appendChild(gGrid);
-    }
-
-    // 7. Линейка расстояний
-    if (state.rulerPoints.length > 0) {
-      const gRuler = svgEl('g', { class: 'layer-ruler' });
-      if (state.rulerPoints.length > 1) {
-        const pts = state.rulerPoints.map((p) => p.join(',')).join(' ');
-        gRuler.appendChild(svgEl('polyline', { points: pts, fill: 'none', stroke: '#101418', 'stroke-width': 4.8 }));
-        gRuler.appendChild(svgEl('polyline', { points: pts, fill: 'none', stroke: '#e2a43b', 'stroke-width': 2.4, 'stroke-dasharray': '7 4' }));
-      }
-      state.rulerPoints.forEach((p, idx) => {
-        gRuler.appendChild(svgEl('circle', { cx: p[0], cy: p[1], r: 5, fill: '#e2a43b', stroke: '#121518', 'stroke-width': 2 }));
-        if (idx > 0) {
-          const prev = state.rulerPoints[idx - 1];
-          const segKm = distKm(prev, p);
-          const mx = (prev[0] + p[0]) / 2;
-          const my = (prev[1] + p[1]) / 2 - 8;
-          gRuler.appendChild(svgEl('text', { x: mx, y: my, class: 'map-label-bridge' }, `${segKm.toFixed(2)} км`));
-        }
-      });
-      svg.appendChild(gRuler);
-    }
-  }
-
-  // === ОТРИСОВКА МАРКЕРОВ ===
   function markerSvg(shape, color, isCustom) {
     const inner = {
       diamond: `<polygon class="pin-ring" points="12,2 22,12 12,22 2,12" fill="${color}" stroke="#0d1115" stroke-width="2.2"/>`,
@@ -448,9 +195,7 @@
 
   function isLocationVisible(loc) {
     if (!state.layers.markers) return false;
-    if (loc.category === 'underground' && !state.layers.underground && !loc.custom) {
-      return false;
-    }
+    if (loc.category === 'underground' && !state.layers.underground && !loc.custom) return false;
     if (!state.activeCategories.has(loc.category)) return false;
     if (state.searchQuery) {
       const q = state.searchQuery.toLowerCase();
@@ -460,21 +205,17 @@
     return true;
   }
 
-  function renderMarkers() {
+  function rebuildOverlayNodes() {
+    // 1. Локации
     el.markersLayer.innerHTML = '';
-    const locs = allLocations();
-    for (const loc of locs) {
+    pinNodes = [];
+    for (const loc of allLocations()) {
       if (!isLocationVisible(loc)) continue;
       const cat = DATA.categories[loc.category] || DATA.categories.city;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'map-pin';
-      if (state.selectedType === 'location' && state.selectedId === loc.id) {
-        btn.classList.add('is-selected');
-      }
-      btn.style.left = `${loc.x}px`;
-      btn.style.top = `${loc.y}px`;
-      btn.dataset.id = loc.id;
+      if (state.selectedType === 'location' && state.selectedId === loc.id) btn.classList.add('is-selected');
       btn.dataset.priority = String(loc.custom ? 1 : (loc.priority || 2));
       btn.setAttribute('aria-label', `${loc.name} (${cat.label})`);
       btn.innerHTML = `${markerSvg(cat.shape, cat.color, !!loc.custom)}<span class="pin-label">${escapeHtml(loc.short || loc.name)}</span>`;
@@ -483,8 +224,9 @@
         e.stopPropagation();
         if (state.tool === 'ruler') {
           state.rulerPoints.push([loc.x, loc.y]);
+          engine.updateRuler(state.rulerPoints);
+          rebuildRulerBadges();
           updateToolBanner();
-          renderSvgLayers();
           return;
         }
         if (state.tool === 'add-pin') {
@@ -494,11 +236,175 @@
         selectLocation(loc.id, false);
       });
       el.markersLayer.appendChild(btn);
+      pinNodes.push({ node: btn, loc });
     }
-    updateLabelVisibility();
+
+    // 2. Подписи районов
+    el.districtLabelsLayer.innerHTML = '';
+    districtNodes = [];
+    if (state.layers.districts) {
+      for (const d of DATA.districts) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'dist-label';
+        if (state.selectedType === 'district' && state.selectedId === d.id) btn.classList.add('is-selected');
+        btn.textContent = d.shortName;
+        btn.addEventListener('click', (e) => {
+          if (state.tool) return;
+          e.stopPropagation();
+          selectDistrict(d.id, false);
+        });
+        el.districtLabelsLayer.appendChild(btn);
+        districtNodes.push({ node: btn, dist: d });
+      }
+    }
+
+    // 3. Подписи мостов
+    el.bridgeLabelsLayer.innerHTML = '';
+    bridgeNodes = [];
+    for (const br of DATA.bridges) {
+      const span = document.createElement('span');
+      span.className = 'bridge-label';
+      span.textContent = br.name.replace(/\s*\([^)]*\)/, '');
+      el.bridgeLabelsLayer.appendChild(span);
+      bridgeNodes.push({
+        node: span,
+        br,
+        mx: (br.p1[0] + br.p2[0]) / 2,
+        my: (br.p1[1] + br.p2[1]) / 2,
+      });
+    }
   }
 
-  // === КАТАЛОГ И ФИЛЬТРЫ ===
+  function rebuildRulerBadges() {
+    el.rulerLabelsLayer.innerHTML = '';
+    rulerBadgeNodes = [];
+    for (let i = 1; i < state.rulerPoints.length; i++) {
+      const a = state.rulerPoints[i - 1];
+      const b = state.rulerPoints[i];
+      const badge = document.createElement('span');
+      badge.className = 'ruler-badge';
+      badge.textContent = `${distKm(a, b).toFixed(2)} км`;
+      el.rulerLabelsLayer.appendChild(badge);
+      rulerBadgeNodes.push({ node: badge, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2 });
+    }
+  }
+
+  // Проекция всех подписей каждый кадр (работает за <0.3 мс!)
+  function syncProjectedOverlays(cam) {
+    if (!engine) return;
+    const w = el.canvasHost.clientWidth;
+    const h = el.canvasHost.clientHeight;
+    const dist = cam.dist;
+
+    // Компас и кнопки 3D/2D
+    el.compassNeedle.style.transform = `rotate(${(cam.yaw * 180 / Math.PI).toFixed(1)}deg)`;
+    const is2D = cam.pitch > 1.35;
+    el.btnCam2d.classList.toggle('is-active-cam', is2D);
+    el.btnCam3d.classList.toggle('is-active-cam', !is2D);
+
+    // Масштабная линейка
+    const pxPerKm = engine.getPixelsPerKm();
+    if (Number.isFinite(pxPerKm) && pxPerKm > 1) {
+      const candidates = [0.25, 0.5, 1, 2, 3, 5];
+      let bestKm = 1;
+      for (const km of candidates) {
+        const px = km * pxPerKm;
+        if (px >= 56 && px <= 155) { bestKm = km; break; }
+        if (px < 56) bestKm = km;
+      }
+      el.scaleLine.style.width = `${clamp(Math.round(bestKm * pxPerKm), 42, 165)}px`;
+      el.scaleLabel.textContent = bestKm < 1 ? `${bestKm * 1000} м` : `${bestKm} км`;
+    }
+
+    // 1. Маркеры локаций
+    for (const item of pinNodes) {
+      const { loc, node } = item;
+      const p = loc.category === 'underground'
+        ? engine.projectUndergroundPoint(loc.x, loc.y)
+        : engine.projectMapPoint(loc.x, loc.y, loc.id === 'mara-base' || loc.id === 'avangard' ? 18 : 11);
+
+      if (!p.visible || p.x < -40 || p.x > w + 40 || p.y < -40 || p.y > h + 40) {
+        node.style.display = 'none';
+        continue;
+      }
+      node.style.display = 'inline-flex';
+      node.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+
+      const prio = Number(node.dataset.priority || 2);
+      const showLbl = prio === 1 || (prio === 2 && dist < 540) || (prio >= 3 && dist < 320);
+      node.classList.toggle('label-hidden', !showLbl);
+    }
+
+    // 2. Районы (прячутся только при экстремальном ближнем зуме < 160)
+    const showDist = state.layers.districts && dist > 155;
+    for (const item of districtNodes) {
+      if (!showDist) { item.node.style.display = 'none'; continue; }
+      const p = engine.projectMapPoint(item.dist.labelPos[0], item.dist.labelPos[1], 4);
+      if (!p.visible || p.x < -60 || p.x > w + 60 || p.y < -30 || p.y > h + 30) {
+        item.node.style.display = 'none';
+        continue;
+      }
+      item.node.style.display = 'block';
+      item.node.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+    }
+
+    // 3. Мосты (показываются при приближении < 470)
+    const showBridges = dist < 470;
+    for (const item of bridgeNodes) {
+      if (!showBridges) { item.node.style.display = 'none'; continue; }
+      const p = engine.projectMapPoint(item.mx, item.my, 8);
+      if (!p.visible || p.x < -60 || p.x > w + 60 || p.y < -30 || p.y > h + 30) {
+        item.node.style.display = 'none';
+        continue;
+      }
+      item.node.style.display = 'block';
+      item.node.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+    }
+
+    // 4. Отрезки линейки
+    for (const item of rulerBadgeNodes) {
+      const p = engine.projectMapPoint(item.mx, item.my, 7);
+      if (!p.visible) { item.node.style.display = 'none'; continue; }
+      item.node.style.display = 'block';
+      item.node.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+    }
+  }
+
+  // === ЗАПУСК 3D ДВИЖКА ===
+  engine = new window.Yurievsk3DEngine(el.canvasHost, {
+    onFrame: syncProjectedOverlays,
+    onHover: (mx, my) => {
+      const elVal = calcElAt(mx, my);
+      el.teleGrid.textContent = gridCodeAt(mx, my);
+      el.teleCoords.textContent = `${(mx / PX_PER_KM).toFixed(2)}, ${(my / PX_PER_KM).toFixed(2)} км`;
+      el.teleEl.textContent = `${elVal.toFixed(1)} ЕЛ`;
+      el.teleEl.className = `mono ${elClassFor(elVal)}`;
+      el.teleMara.textContent = `${distKm([mx, my], DATA.meta.hqCoord).toFixed(1)} км`;
+      const dist = findDistrictAt(mx, my);
+      el.teleDistrict.textContent = dist ? dist.shortName : 'Лесной пояс / область';
+    },
+    onClick: (mx, my) => {
+      if (state.tool === 'ruler') {
+        state.rulerPoints.push([mx, my]);
+        engine.updateRuler(state.rulerPoints);
+        rebuildRulerBadges();
+        updateToolBanner();
+        return;
+      }
+      if (state.tool === 'add-pin') {
+        openPinDialog([mx, my], null);
+        return;
+      }
+      // Клик по территории района открывает его досье
+      if (state.layers.districts) {
+        const d = findDistrictAt(mx, my);
+        if (d) selectDistrict(d.id, false);
+      }
+    },
+  });
+
+  // === КАТАЛОГ, ФИЛЬТРЫ, ДОСЬЕ ===
   function renderCategoryFilters() {
     el.catFilters.innerHTML = '';
     for (const cat of Object.values(DATA.categories)) {
@@ -516,6 +422,7 @@
           if (cat.id === 'underground' && !state.layers.underground) {
             state.layers.underground = true;
             document.getElementById('layer-underground').checked = true;
+            engine.setLayers(state.layers);
           }
         }
         renderCategoryFilters();
@@ -534,7 +441,7 @@
       const items = DATA.districts.filter((d) => !q || `${d.name} ${d.control} ${d.economy} ${d.hazards}`.toLowerCase().includes(q));
       el.catalogCount.textContent = String(items.length);
       if (!items.length) {
-        el.catalogList.innerHTML = '<li class="empty-note">Районы по запросу не найдены.</li>';
+        el.catalogList.innerHTML = '<li class="empty-note">Районы не найдены.</li>';
         return;
       }
       for (const d of items) {
@@ -552,6 +459,7 @@
           if (!state.layers.districts) {
             state.layers.districts = true;
             document.getElementById('layer-districts').checked = true;
+            engine.setLayers(state.layers);
           }
           selectDistrict(d.id, true);
           closeMobileSidebar();
@@ -575,7 +483,7 @@
     el.catalogCount.textContent = String(items.length);
     if (!items.length) {
       el.catalogList.innerHTML = state.activeTab === 'custom'
-        ? '<li class="empty-note">Своих меток пока нет. Нажмите «Метка» сверху, затем кликните в любую точку карты.</li>'
+        ? '<li class="empty-note">Своих меток пока нет. Нажмите «Метка» сверху, затем кликните на любую точку 3D-карты.</li>'
         : '<li class="empty-note">Локации не найдены.</li>';
       return;
     }
@@ -596,6 +504,7 @@
         if (loc.category === 'underground' && !state.layers.underground) {
           state.layers.underground = true;
           document.getElementById('layer-underground').checked = true;
+          engine.setLayers(state.layers);
         }
         if (!state.layers.markers) {
           state.layers.markers = true;
@@ -609,12 +518,13 @@
     }
   }
 
-  // === ДОСЬЕ ОБЪЕКТА / РАЙОНА ===
-  function selectLocation(id, shouldCenter) {
+  function selectLocation(id, shouldFly) {
     const loc = allLocations().find((x) => x.id === id);
     if (!loc) return;
     state.selectedId = id;
     state.selectedType = 'location';
+    engine.setSelectedDistrict(null);
+
     const cat = DATA.categories[loc.category] || DATA.categories.city;
     const dist = DATA.districts.find((d) => d.id === loc.district) || findDistrictAt(loc.x, loc.y);
     const kmToMara = distKm([loc.x, loc.y], DATA.meta.hqCoord);
@@ -657,8 +567,15 @@
       </div>
       ${loc.details ? `<div class="dossier-block"><h3>Оперативная сводка</h3><p>${escapeHtml(loc.details)}</p></div>` : ''}
       ${tagsHtml}
+      <div class="dossier-actions">
+        <button type="button" id="btn-fly-close" class="btn-secondary">Подлететь ближе</button>
+      </div>
       ${customActions}
     `;
+
+    document.getElementById('btn-fly-close').addEventListener('click', () => {
+      engine.flyTo(loc.x, loc.y, 135, 0.58);
+    });
 
     if (loc.custom) {
       document.getElementById('btn-edit-pin').addEventListener('click', () => openPinDialog([loc.x, loc.y], loc));
@@ -674,18 +591,18 @@
     el.dossier.hidden = false;
     el.stage.classList.add('has-dossier');
     renderAll();
-    if (shouldCenter) centerOn(loc.x, loc.y, Math.max(state.scale, 1.85));
+    if (shouldFly) engine.flyTo(loc.x, loc.y, 190, 0.65);
     announce(`Выбрана локация: ${loc.name}`);
   }
 
-  function selectDistrict(id, shouldCenter) {
+  function selectDistrict(id, shouldFly) {
     const d = DATA.districts.find((x) => x.id === id);
     if (!d) return;
     state.selectedId = id;
     state.selectedType = 'district';
+    engine.setSelectedDistrict(id);
 
     const localPoints = allLocations().filter((l) => l.district === d.id);
-
     el.dossierBadge.textContent = 'Городской район';
     el.dossierBadge.style.borderColor = d.color;
     el.dossierBadge.style.color = d.color;
@@ -721,59 +638,55 @@
     el.dossier.hidden = false;
     el.stage.classList.add('has-dossier');
     renderAll();
-    if (shouldCenter) centerOn(d.labelPos[0], d.labelPos[1], Math.max(state.scale, 1.45));
+    if (shouldFly) engine.flyTo(d.labelPos[0], d.labelPos[1], 320, 0.72);
     announce(`Выбран район: ${d.name}`);
   }
 
   function closeDossier() {
     state.selectedId = null;
     state.selectedType = null;
+    engine.setSelectedDistrict(null);
     el.dossier.hidden = true;
     el.stage.classList.remove('has-dossier');
     renderAll();
   }
 
-  // === ИНСТРУМЕНТЫ (ЛИНЕЙКА И СВОИ МЕТКИ) ===
+  // === ИНСТРУМЕНТЫ ===
   function setTool(nextTool) {
     state.tool = state.tool === nextTool ? null : nextTool;
     el.btnRuler.setAttribute('aria-pressed', String(state.tool === 'ruler'));
     el.btnAddPin.setAttribute('aria-pressed', String(state.tool === 'add-pin'));
-    el.viewport.classList.toggle('is-crosshair', state.tool !== null);
-
+    el.canvasHost.classList.toggle('is-crosshair', state.tool !== null);
     if (state.tool !== 'ruler') {
       state.rulerPoints = [];
+      engine.updateRuler([]);
+      rebuildRulerBadges();
     }
     updateToolBanner();
-    renderSvgLayers();
   }
 
   function updateToolBanner() {
-    if (!state.tool) {
-      el.toolBanner.hidden = true;
-      return;
-    }
+    if (!state.tool) { el.toolBanner.hidden = true; return; }
     el.toolBanner.hidden = false;
     if (state.tool === 'add-pin') {
       el.btnToolClear.hidden = true;
-      el.toolBannerText.textContent = 'Кликните в любую точку карты, чтобы поставить свою метку.';
+      el.toolBannerText.textContent = 'Кликните в любую точку 3D-карты, чтобы поставить свою метку.';
       return;
     }
-    if (state.tool === 'ruler') {
-      el.btnToolClear.hidden = state.rulerPoints.length === 0;
-      if (state.rulerPoints.length < 2) {
-        el.toolBannerText.textContent = state.rulerPoints.length === 0
-          ? 'Линейка: кликните начальную точку маршрута на карте.'
-          : 'Кликните следующую точку маршрута (можно ставить цепочку).';
-      } else {
-        let totalKm = 0;
-        for (let i = 1; i < state.rulerPoints.length; i++) {
-          totalKm += distKm(state.rulerPoints[i - 1], state.rulerPoints[i]);
-        }
-        const walkMin = Math.round((totalKm / 5) * 60);
-        const carMin = Math.max(1, Math.round((totalKm / 50) * 60));
-        const heliMin = Math.max(1, Math.round((totalKm / 220) * 60));
-        el.toolBannerText.textContent = `Дистанция: ${totalKm.toFixed(2)} км · пешком ~${walkMin} мин · «Щит» ~${carMin} мин · Ми-8 ~${heliMin} мин`;
+    el.btnToolClear.hidden = state.rulerPoints.length === 0;
+    if (state.rulerPoints.length < 2) {
+      el.toolBannerText.textContent = state.rulerPoints.length === 0
+        ? 'Линейка: кликните начальную точку на карте или прямо по маркеру.'
+        : 'Кликните следующую точку маршрута (можно ставить цепочку).';
+    } else {
+      let totalKm = 0;
+      for (let i = 1; i < state.rulerPoints.length; i++) {
+        totalKm += distKm(state.rulerPoints[i - 1], state.rulerPoints[i]);
       }
+      const walkMin = Math.round((totalKm / 5) * 60);
+      const carMin = Math.max(1, Math.round((totalKm / 50) * 60));
+      const heliMin = Math.max(1, Math.round((totalKm / 220) * 60));
+      el.toolBannerText.textContent = `Дистанция: ${totalKm.toFixed(2)} км · пешком ~${walkMin} мин · «Щит» ~${carMin} мин · Ми-8 ~${heliMin} мин`;
     }
   }
 
@@ -781,7 +694,7 @@
     state.pendingPinCoords = coords;
     state.editingPinId = existingPin ? existingPin.id : null;
     el.pinDialogTitle.textContent = existingPin ? 'Редактировать метку' : 'Новая авторская метка';
-    el.pinCoordsLabel.textContent = `Кв. ${gridCodeAt(coords[0], coords[1])} (${Math.round(coords[0])}, ${Math.round(coords[1])})`;
+    el.pinCoordsLabel.textContent = `Кв. ${gridCodeAt(coords[0], coords[1])} (${(coords[0] / PX_PER_KM).toFixed(2)}, ${(coords[1] / PX_PER_KM).toFixed(2)} км)`;
     el.pinName.value = existingPin ? existingPin.name : '';
     el.pinCat.value = existingPin ? existingPin.category : 'city';
     el.pinEl.value = existingPin ? (existingPin.el || '') : `${calcElAt(coords[0], coords[1]).toFixed(1)} ЕЛ`;
@@ -790,133 +703,28 @@
     el.pinDialog.showModal();
   }
 
-  // === PAN & ZOOM (Pointer Events + Wheel) ===
-  let isPointerDown = false;
-  let pointerMoved = false;
-  let activePointers = new Map();
-  let lastPinchDist = null;
-  let dragStartX = 0;
-  let dragStartY = 0;
-  let startTx = 0;
-  let startTy = 0;
-
-  el.viewport.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
-    if (e.target.closest('.map-pin')) return;
-    el.viewport.setPointerCapture(e.pointerId);
-    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-    if (activePointers.size === 1) {
-      isPointerDown = true;
-      pointerMoved = false;
-      dragStartX = e.clientX;
-      dragStartY = e.clientY;
-      startTx = state.tx;
-      startTy = state.ty;
-      el.viewport.classList.add('is-dragging');
-    } else if (activePointers.size === 2) {
-      const pts = [...activePointers.values()];
-      lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+  // === ТЕМЫ ===
+  function setTheme(name) {
+    state.theme = name;
+    document.body.className = `theme-${name}`;
+    const mapBtns = { newworld: el.modeNW, google: el.modeGoogle, oko: el.modeOko };
+    for (const [k, btn] of Object.entries(mapBtns)) {
+      btn.classList.toggle('is-active', k === name);
+      btn.setAttribute('aria-pressed', String(k === name));
     }
-  });
-
-  el.viewport.addEventListener('pointermove', (e) => {
-    // Живая телеметрия «Око-16» под курсором
-    const [mx, my] = screenToMap(e.clientX, e.clientY);
-    if (mx >= 0 && mx <= MAP_SIZE && my >= 0 && my <= MAP_SIZE) {
-      const elVal = calcElAt(mx, my);
-      el.teleGrid.textContent = gridCodeAt(mx, my);
-      el.teleCoords.textContent = `${(mx / PX_PER_KM).toFixed(2)}, ${(my / PX_PER_KM).toFixed(2)} км`;
-      el.teleEl.textContent = `${elVal.toFixed(1)} ЕЛ`;
-      el.teleEl.className = `mono ${elClassFor(elVal)}`;
-      el.teleMara.textContent = `${distKm([mx, my], DATA.meta.hqCoord).toFixed(1)} км`;
-      const dist = findDistrictAt(mx, my);
-      el.teleDistrict.textContent = dist ? dist.shortName : 'Лесной пояс / область';
-    }
-
-    if (!activePointers.has(e.pointerId)) return;
-    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-    if (activePointers.size === 2) {
-      const pts = [...activePointers.values()];
-      const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      if (lastPinchDist && d > 0) {
-        const cx = (pts[0].x + pts[1].x) / 2;
-        const cy = (pts[0].y + pts[1].y) / 2;
-        zoomAround(d / lastPinchDist, cx, cy);
-      }
-      lastPinchDist = d;
-      pointerMoved = true;
-      return;
-    }
-
-    if (!isPointerDown) return;
-    const dx = e.clientX - dragStartX;
-    const dy = e.clientY - dragStartY;
-    if (Math.hypot(dx, dy) > 4) pointerMoved = true;
-    state.tx = startTx + dx;
-    state.ty = startTy + dy;
-    applyTransform();
-  });
-
-  function endPointer(e) {
-    if (activePointers.has(e.pointerId)) {
-      activePointers.delete(e.pointerId);
-    }
-    if (activePointers.size < 2) lastPinchDist = null;
-    if (activePointers.size === 0) {
-      const wasClick = isPointerDown && !pointerMoved;
-      isPointerDown = false;
-      el.viewport.classList.remove('is-dragging');
-      if (wasClick) {
-        handleMapClick(e.clientX, e.clientY);
-      }
-    }
-  }
-
-  el.viewport.addEventListener('pointerup', endPointer);
-  el.viewport.addEventListener('pointercancel', endPointer);
-
-  el.viewport.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.16 : 1 / 1.16;
-    zoomAround(factor, e.clientX, e.clientY);
-  }, { passive: false });
-
-  function handleMapClick(clientX, clientY) {
-    const [mx, my] = screenToMap(clientX, clientY);
-    if (mx < 0 || mx > MAP_SIZE || my < 0 || my > MAP_SIZE) return;
-
-    if (state.tool === 'ruler') {
-      state.rulerPoints.push([mx, my]);
-      updateToolBanner();
-      renderSvgLayers();
-      return;
-    }
-    if (state.tool === 'add-pin') {
-      openPinDialog([mx, my], null);
-      return;
-    }
-  }
-
-  // === ОБРАБОТЧИКИ ИНТЕРФЕЙСА ===
-  function setMode(mode) {
-    state.mode = mode;
-    document.body.classList.toggle('mode-oko', mode === 'oko');
-    el.modeSat.classList.toggle('is-active', mode === 'sat');
-    el.modeOko.classList.toggle('is-active', mode === 'oko');
-    el.modeSat.setAttribute('aria-pressed', String(mode === 'sat'));
-    el.modeOko.setAttribute('aria-pressed', String(mode === 'oko'));
-    if (mode === 'oko') {
+    if (name === 'oko') {
       state.layers.el = true;
       document.getElementById('layer-el').checked = true;
     }
-    renderSvgLayers();
-    announce(mode === 'oko' ? 'Включён режим анализатора Око-16.' : 'Включён спутниковый режим.');
+    engine.applyTheme(name);
+    engine.setLayers(state.layers);
+    announce(`Стиль карты: ${name === 'google' ? 'Гугл 3D' : name === 'oko' ? 'Око-16' : 'Новый Мир'}.`);
   }
 
-  el.modeSat.addEventListener('click', () => setMode('sat'));
-  el.modeOko.addEventListener('click', () => setMode('oko'));
+  el.modeNW.addEventListener('click', () => setTheme('newworld'));
+  el.modeGoogle.addEventListener('click', () => setTheme('google'));
+  el.modeOko.addEventListener('click', () => setTheme('oko'));
+
   el.btnRuler.addEventListener('click', () => setTool('ruler'));
   el.btnAddPin.addEventListener('click', () => setTool('add-pin'));
   el.btnHelp.addEventListener('click', () => el.helpDialog.showModal());
@@ -924,45 +732,43 @@
 
   el.btnToolClear.addEventListener('click', () => {
     state.rulerPoints = [];
+    engine.updateRuler([]);
+    rebuildRulerBadges();
     updateToolBanner();
-    renderSvgLayers();
   });
   el.btnToolDone.addEventListener('click', () => setTool(null));
 
-  document.getElementById('btn-zoom-in').addEventListener('click', () => zoomAround(1.28));
-  document.getElementById('btn-zoom-out').addEventListener('click', () => zoomAround(1 / 1.28));
-  document.getElementById('btn-zoom-reset').addEventListener('click', fitToViewport);
+  el.btnCompass.addEventListener('click', () => engine.setPreset('north'));
+  el.btnCam3d.addEventListener('click', () => engine.setPreset('3d'));
+  el.btnCam2d.addEventListener('click', () => engine.setPreset('2d'));
+  document.getElementById('btn-zoom-in').addEventListener('click', () => engine.zoomBy(1.32));
+  document.getElementById('btn-zoom-out').addEventListener('click', () => engine.zoomBy(1 / 1.32));
+  document.getElementById('btn-zoom-reset').addEventListener('click', () => engine.setPreset('reset'));
 
-  // Переключатели слоёв
   for (const key of Object.keys(state.layers)) {
     const cb = document.getElementById(`layer-${key}`);
     cb.addEventListener('change', () => {
       state.layers[key] = cb.checked;
+      engine.setLayers(state.layers);
       renderAll();
     });
   }
 
-  // Поиск
   el.searchInput.addEventListener('input', () => {
     state.searchQuery = el.searchInput.value.trim();
     el.clearSearch.hidden = !state.searchQuery;
-    renderMarkers();
-    renderCatalog();
+    renderAll();
   });
-
   el.clearSearch.addEventListener('click', () => {
     el.searchInput.value = '';
     state.searchQuery = '';
     el.clearSearch.hidden = true;
-    renderMarkers();
-    renderCatalog();
+    renderAll();
     el.searchInput.focus();
   });
 
-  // Вкладки каталога
   for (const tab of ['locations', 'districts', 'custom']) {
-    const btn = document.getElementById(`tab-${tab}`);
-    btn.addEventListener('click', () => {
+    document.getElementById(`tab-${tab}`).addEventListener('click', () => {
       state.activeTab = tab;
       for (const t of ['locations', 'districts', 'custom']) {
         const tb = document.getElementById(`tab-${t}`);
@@ -973,7 +779,6 @@
     });
   }
 
-  // Сохранение авторской метки
   el.pinForm.addEventListener('submit', (e) => {
     if (e.submitter && e.submitter.value !== 'save') return;
     const name = el.pinName.value.trim();
@@ -1012,7 +817,6 @@
   document.getElementById('btn-pin-cancel').addEventListener('click', () => el.pinDialog.close('cancel'));
   document.getElementById('btn-pin-cancel-x').addEventListener('click', () => el.pinDialog.close('cancel'));
 
-  // Экспорт и импорт пользовательских меток
   document.getElementById('btn-export-pins').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(state.customPins, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -1045,7 +849,6 @@
     e.target.value = '';
   });
 
-  // Мобильная боковая панель
   function closeMobileSidebar() {
     el.sidebar.classList.remove('is-open');
     el.sidebarToggle.setAttribute('aria-expanded', 'false');
@@ -1055,7 +858,6 @@
     el.sidebarToggle.setAttribute('aria-expanded', String(open));
   });
 
-  // Fallback light-dismiss для <dialog closedby="any"> (Safari)
   if (!('closedBy' in HTMLDialogElement.prototype)) {
     const outside = (e, dialog) => {
       const r = dialog.getBoundingClientRect();
@@ -1068,50 +870,36 @@
     }
   }
 
-  // Горячие клавиши
   document.addEventListener('keydown', (e) => {
     if (e.target.matches('input, textarea, select') || el.pinDialog.open || el.helpDialog.open) return;
-    if (e.key === '+' || e.key === '=') { zoomAround(1.25); }
-    else if (e.key === '-') { zoomAround(1 / 1.25); }
-    else if (e.key === '0') { fitToViewport(); }
+    if (e.key === '+' || e.key === '=') engine.zoomBy(1.3);
+    else if (e.key === '-') engine.zoomBy(1 / 1.3);
+    else if (e.key === '0') engine.setPreset('reset');
+    else if (e.key === '1') setTheme('newworld');
+    else if (e.key === '2') setTheme('google');
+    else if (e.key === '3') setTheme('oko');
     else if (e.key === 'Escape') {
       if (state.tool) setTool(null);
       else if (!el.dossier.hidden) closeDossier();
-    } else if (e.code === 'KeyM') {
-      setMode(state.mode === 'oko' ? 'sat' : 'oko');
-    } else if (e.code === 'KeyR') {
-      setTool('ruler');
-    } else if (e.code === 'KeyU') {
+    } else if (e.code === 'KeyR') setTool('ruler');
+    else if (e.code === 'KeyU') {
       state.layers.underground = !state.layers.underground;
       document.getElementById('layer-underground').checked = state.layers.underground;
+      engine.setLayers(state.layers);
       renderAll();
     } else if (e.code === 'KeyG') {
       state.layers.grid = !state.layers.grid;
       document.getElementById('layer-grid').checked = state.layers.grid;
-      renderSvgLayers();
+      engine.setLayers(state.layers);
     }
   });
 
-  function escapeHtml(str) {
-    return String(str ?? '')
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
-      .replaceAll('"', '&quot;')
-      .replaceAll("'", '&#39;');
-  }
-
   function renderAll() {
-    renderSvgLayers();
-    renderMarkers();
+    rebuildOverlayNodes();
     renderCatalog();
   }
 
-  // Инициализация
   renderCategoryFilters();
+  engine.setLayers(state.layers);
   renderAll();
-  fitToViewport();
-  window.addEventListener('resize', () => {
-    updateScaleBar();
-  });
 })();

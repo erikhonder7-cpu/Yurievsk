@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
-  <title>Юрьевск — Тактическая карта «Око-Гео» · Филиал №4 «Мара»</title>
+  <title>Юрьевск 3D — Тактическая карта «Око-Гео» · Филиал №4 «Мара»</title>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
-  <a href="#map-stage" class="skip-link visually-hidden">Перейти к карте</a>
+<body class="theme-newworld">
+  <a href="#map-stage" class="skip-link visually-hidden">Перейти к 3D-карте</a>
 
   <header class="topbar">
     <div class="brand">
@@ -24,14 +24,15 @@
         <path d="M50 74 L84 88 A45 45 0 0 0 88 52 Z" fill="currentColor" opacity="0.9"/>
       </svg>
       <div class="brand-text">
-        <h1>Юрьевск · «Око-Гео»</h1>
+        <h1>Юрьевск 3D · «Око-Гео»</h1>
         <p class="brand-sub">Филиал №4 «Мара» · р. Ока · ~890 500 чел. · 12 × 12 км</p>
       </div>
     </div>
 
-    <div class="topbar-actions" role="toolbar" aria-label="Режимы карты и инструменты">
-      <div class="segmented" role="group" aria-label="Режим отображения">
-        <button type="button" id="mode-sat" class="seg-btn is-active" aria-pressed="true">Спутник</button>
+    <div class="topbar-actions" role="toolbar" aria-label="Стиль 3D-карты и инструменты">
+      <div class="segmented" role="group" aria-label="Стиль карты">
+        <button type="button" id="mode-newworld" class="seg-btn is-active" aria-pressed="true">Новый Мир</button>
+        <button type="button" id="mode-google" class="seg-btn" aria-pressed="false">Гугл 3D</button>
         <button type="button" id="mode-oko" class="seg-btn" aria-pressed="false">Око-16</button>
       </div>
       <button type="button" id="btn-ruler" class="tool-btn" aria-pressed="false">
@@ -42,7 +43,7 @@
         <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5z"/></svg>
         <span>Метка</span>
       </button>
-      <button type="button" id="btn-help" class="icon-btn" aria-label="Справка и горячие клавиши">
+      <button type="button" id="btn-help" class="icon-btn" aria-label="Справка и управление 3D">
         <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 15.2a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4zm1.4-4.7c-.6.4-.8.7-.8 1.3h-1.7c0-1.2.5-1.9 1.3-2.5.7-.4 1.1-.8 1.1-1.4 0-.7-.6-1.2-1.4-1.2-.9 0-1.4.5-1.5 1.3H8.7c.1-1.7 1.4-2.8 3.2-2.8 1.9 0 3.2 1.1 3.2 2.6 0 1.2-.6 2-1.7 2.7z"/></svg>
       </button>
     </div>
@@ -53,33 +54,33 @@
       <div class="sidebar-section search-box">
         <label for="search-input" class="field-label">Поиск локации или района</label>
         <div class="search-wrap">
-          <input id="search-input" type="search" placeholder="Например: Авангард, Мара, Глотка…" autocomplete="off">
+          <input id="search-input" type="search" placeholder="Авангард, Мара, Глотка, Змеиный Яр…" autocomplete="off">
           <button type="button" id="btn-clear-search" class="clear-btn" aria-label="Очистить поиск" hidden>×</button>
         </div>
       </div>
 
       <section class="sidebar-section">
-        <h2 class="section-title">Тактические слои</h2>
+        <h2 class="section-title">3D-слои</h2>
         <div class="layer-list">
           <label class="switch-row" for="layer-markers">
             <input id="layer-markers" type="checkbox" checked>
-            <span class="switch-name">Ключевые локации</span>
+            <span class="switch-name">Ключевые локации (29)</span>
           </label>
           <label class="switch-row" for="layer-districts">
             <input id="layer-districts" type="checkbox" checked>
-            <span class="switch-name">Районы города</span>
+            <span class="switch-name">Границы и названия районов</span>
           </label>
           <label class="switch-row" for="layer-el">
             <input id="layer-el" type="checkbox">
-            <span class="switch-name">Фон ЕЛ (Шкала ХЛ)</span>
+            <span class="switch-name">3D-купола фона ЕЛ (Шкала ХЛ)</span>
           </label>
           <label class="switch-row" for="layer-underground">
             <input id="layer-underground" type="checkbox">
-            <span class="switch-name">Нижний Город (подземелья)</span>
+            <span class="switch-name">Нижний Город (рентген-срез)</span>
           </label>
           <label class="switch-row" for="layer-transport">
             <input id="layer-transport" type="checkbox" checked>
-            <span class="switch-name">Мосты, ж/д и трамвай №4</span>
+            <span class="switch-name">Ж/д и живой трамвай №4</span>
           </label>
           <label class="switch-row" for="layer-grid">
             <input id="layer-grid" type="checkbox" checked>
@@ -113,29 +114,38 @@
     </aside>
 
     <main id="map-stage" class="map-stage" tabindex="-1">
-      <div id="map-viewport" class="map-viewport" aria-label="Интерактивная спутниковая карта Юрьевска">
-        <div id="map-world" class="map-world">
-          <img id="basemap-img" src="assets/yurievsk-satellite.jpg" alt="Спутниковый снимок Юрьевска на реке Оке" width="1024" height="1024" draggable="false">
-          <svg id="map-svg" class="map-svg" viewBox="0 0 1024 1024" aria-hidden="true"></svg>
-          <div id="markers-layer" class="markers-layer"></div>
-        </div>
+      <div id="map-canvas-host" class="map-canvas-host" aria-label="Интерактивная 3D-карта Юрьевска"></div>
+      <!-- Чёткий экранный слой HTML-маркеров и подписей (нулевое размытие на любом зуме!) -->
+      <div id="labels-overlay" class="labels-overlay">
+        <div id="district-labels-layer" class="overlay-sublayer"></div>
+        <div id="bridge-labels-layer" class="overlay-sublayer"></div>
+        <div id="ruler-labels-layer" class="overlay-sublayer"></div>
+        <div id="markers-layer" class="overlay-sublayer"></div>
       </div>
 
-      <!-- Плавающий баннер активного инструмента (линейка или установка метки) -->
+      <!-- Баннер активного инструмента -->
       <div id="tool-banner" class="tool-banner" hidden>
         <span id="tool-banner-text"></span>
         <button type="button" id="btn-tool-clear" class="banner-btn" hidden>Сбросить</button>
         <button type="button" id="btn-tool-done" class="banner-btn primary">Готово (Esc)</button>
       </div>
 
-      <!-- Кнопки масштаба справа вверху -->
-      <div class="zoom-controls" role="group" aria-label="Управление масштабом">
+      <!-- Управление 3D-камерой справа вверху -->
+      <div class="zoom-controls" role="group" aria-label="Управление 3D-камерой">
+        <button type="button" id="btn-compass" class="zoom-btn compass-btn" aria-label="Ориентировать на север">
+          <svg id="compass-needle" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
+            <polygon points="12,3 15.5,12 12,10.5 8.5,12" fill="#e05246"/>
+            <polygon points="12,21 15.5,12 12,13.5 8.5,12" fill="#94a3b8"/>
+          </svg>
+        </button>
+        <button type="button" id="btn-cam-3d" class="zoom-btn zoom-text is-active-cam" aria-label="Перспективный 3D-вид">3D</button>
+        <button type="button" id="btn-cam-2d" class="zoom-btn zoom-text" aria-label="Вид сверху 2D">2D</button>
         <button type="button" id="btn-zoom-in" class="zoom-btn" aria-label="Приблизить">+</button>
         <button type="button" id="btn-zoom-out" class="zoom-btn" aria-label="Отдалить">−</button>
-        <button type="button" id="btn-zoom-reset" class="zoom-btn zoom-text" aria-label="Сбросить масштаб">1:1</button>
+        <button type="button" id="btn-zoom-reset" class="zoom-btn zoom-text" aria-label="Сбросить камеру">1:1</button>
       </div>
 
-      <!-- Телеметрия «Око-16» и масштабная линейка внизу слева -->
+      <!-- Нижняя телеметрия «Око-16» и подсказка 3D -->
       <div class="hud-bottom">
         <div class="scale-bar" aria-label="Масштабная линейка">
           <div id="scale-line" class="scale-line"></div>
@@ -147,10 +157,11 @@
           <span class="tele-item"><span class="tele-key">Фон ХЛ</span> <strong id="tele-el" class="mono el-green">1.4 ЕЛ</strong></span>
           <span class="tele-item hide-sm"><span class="tele-key">До «Мары»</span> <strong id="tele-mara" class="mono">—</strong></span>
           <span class="tele-item hide-md"><span class="tele-key">Район</span> <strong id="tele-district">Юрьевск</strong></span>
+          <span class="tele-hint hide-md">ПКМ — вращать 3D</span>
         </div>
       </div>
 
-      <!-- Карточка-досье объекта/района справа -->
+      <!-- Карточка-досье справа -->
       <aside id="dossier" class="dossier" aria-label="Досье выбранного объекта" hidden>
         <div class="dossier-head">
           <div>
@@ -164,7 +175,7 @@
     </main>
   </div>
 
-  <!-- Модальное окно создания/редактирования пользовательской метки -->
+  <!-- Модальное окно авторской метки -->
   <dialog id="pin-dialog" class="modal-dialog" closedby="any" aria-labelledby="pin-dialog-title">
     <form id="pin-form" method="dialog" class="modal-form">
       <div class="modal-head">
@@ -209,45 +220,46 @@
     </form>
   </dialog>
 
-  <!-- Справка и легенда -->
+  <!-- Справка -->
   <dialog id="help-dialog" class="modal-dialog" closedby="any" aria-labelledby="help-dialog-title">
     <div class="modal-form">
       <div class="modal-head">
-        <h1 id="help-dialog-title">Справка терминала «Око-Гео»</h1>
+        <h1 id="help-dialog-title">Справка 3D-терминала «Око-Гео»</h1>
         <form method="dialog">
           <button type="submit" class="icon-btn" aria-label="Закрыть справку" autofocus>×</button>
         </form>
       </div>
       <div class="modal-body help-content">
-        <h2>Навигация и масштаб</h2>
+        <h2>Управление 3D-камерой</h2>
         <ul>
-          <li>Перетаскивайте карту мышью или пальцем; приближайте колесом мыши или кнопками <kbd>+</kbd> / <kbd>−</kbd>.</li>
-          <li>Масштаб снимка — <strong>12 × 12 км</strong> (реалистичный охват города на ~890 тыс. жителей + лесной периметр Базы «Мара»).</li>
-          <li>Наведите курсор на любую точку, чтобы увидеть расчётный фон по Шкале Хлощова-Ландке и расстояние до Базы «Мара».</li>
+          <li><strong>Левая кнопка мыши (ЛКМ):</strong> перетаскивание карты по земле.</li>
+          <li><strong>Правая кнопка мыши (ПКМ) или Shift + ЛКМ:</strong> вращение на 360° и наклон от уровня улиц до вида сверху.</li>
+          <li><strong>Колесо мыши:</strong> плавный векторный зум без размытия — приближайся прямо к домам, мостам, Саркофагу и Базе «Мара».</li>
+          <li><strong>Компас / 3D / 2D:</strong> мгновенный разворот на север и переключение между 3D-обзором и плоской тактической схемой.</li>
         </ul>
-        <h2>Условные знаки</h2>
-        <ul class="legend-list">
-          <li><span class="leg-sym sym-diamond"></span> <strong>Ромб (белый)</strong> — объекты госкорпорации «Новый Мир»</li>
-          <li><span class="leg-sym sym-hex"></span> <strong>Шестиугольник (латунь)</strong> — «Графство» и теневая сторона</li>
-          <li><span class="leg-sym sym-triangle"></span> <strong>Треугольник (багровый)</strong> — «Пепельное Сердце» и опасные аномалии</li>
-          <li><span class="leg-sym sym-circle"></span> <strong>Круг (голубой)</strong> — городская инфраструктура, история и быт</li>
-          <li><span class="leg-sym sym-square"></span> <strong>Квадрат (фиолетовый)</strong> — Нижний Город (подземелья и коллекторы)</li>
-        </ul>
-        <h2>Инструменты автора</h2>
+        <h2>Три режима отображения</h2>
         <ul>
-          <li><strong>Линейка (<kbd>R</kbd>):</strong> ставьте точки на карте для расчёта дистанции в км и времени хода пешком, на броневике «Щит» и вертолёте Ми-8 «Сапсан».</li>
-          <li><strong>Режим «Око-16» (<kbd>M</kbd>):</strong> переводит спутник в монохромно-янтарный режим анализатора реальности и включает карту фона ЕЛ.</li>
-          <li><strong>Свои метки:</strong> нажимайте «Метка», затем кликните на карту — заметки сохраняются в браузере и экспортируются в JSON.</li>
+          <li><strong>Новый Мир:</strong> ночной графитово-янтарный тактический стиль с огнями улиц и окон.</li>
+          <li><strong>Гугл 3D:</strong> светлая дневная 3D-карта в классической картографической палитре.</li>
+          <li><strong>Око-16:</strong> высококонтрастный янтарный анализатор реальности с объёмными 3D-куполами фона ЕЛ.</li>
         </ul>
-        <h2>Горячие клавиши</h2>
-        <p class="kbd-row"><kbd>+</kbd> / <kbd>−</kbd> масштаб · <kbd>0</kbd> сброс вида · <kbd>M</kbd> Око-16 · <kbd>U</kbd> подземелья · <kbd>G</kbd> сетка · <kbd>R</kbd> линейка · <kbd>Esc</kbd> закрыть</p>
+        <h2>Подземный рентген и инструменты автора</h2>
+        <ul>
+          <li><strong>Нижний Город (<kbd>U</kbd>):</strong> делает поверхность полупрозрачной, показывая 3D-тоннели «Метрострой-Ю», Станцию «Нулевая», коллектор «Глотка» и Известковые Жилы прямо под кварталами.</li>
+          <li><strong>Линейка (<kbd>R</kbd>):</strong> кликайте по карте или прямо по маркерам для расчёта дистанции в км и времени хода пешком, на броневике «Щит» и Ми-8 «Сапсан».</li>
+          <li><strong>Авторские метки:</strong> кнопка «Метка» + клик на карте (экспорт/импорт JSON на вкладке «Мои метки»).</li>
+        </ul>
+        <p class="kbd-row"><kbd>+</kbd>/<kbd>−</kbd> зум · <kbd>0</kbd> сброс · <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> темы · <kbd>U</kbd> подземелья · <kbd>G</kbd> сетка · <kbd>R</kbd> линейка · <kbd>Esc</kbd> закрыть</p>
       </div>
     </div>
   </dialog>
 
   <div id="live-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
 
+  <script src="vendor/three.min.js"></script>
   <script src="data.js"></script>
+  <script src="city-geo.js"></script>
+  <script src="engine3d.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
