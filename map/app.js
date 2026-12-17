@@ -290,12 +290,13 @@
     }
   }
 
-  // Проекция всех подписей каждый кадр (работает за <0.3 мс!)
+  // Проекция всех подписей каждый кадр с умным разведением коллизий (<0.3 мс!)
   function syncProjectedOverlays(cam) {
     if (!engine) return;
     const w = el.canvasHost.clientWidth;
     const h = el.canvasHost.clientHeight;
     const dist = cam.dist;
+    const rightGuard = el.stage.classList.contains('has-dossier') ? w - 384 : w - 58;
 
     // Компас и кнопки 3D/2D
     el.compassNeedle.style.transform = `rotate(${(cam.yaw * 180 / Math.PI).toFixed(1)}deg)`;
@@ -317,44 +318,78 @@
       el.scaleLabel.textContent = bestKm < 1 ? `${bestKm * 1000} м` : `${bestKm} км`;
     }
 
-    // 1. Маркеры локаций
+    // Лёгкий детектор пересечений текстовых подписей на экране
+    const occupied = [];
+    const reserveRect = (x1, y1, x2, y2) => {
+      for (let i = 0; i < occupied.length; i++) {
+        const r = occupied[i];
+        if (x1 < r[2] && x2 > r[0] && y1 < r[3] && y2 > r[1]) return false;
+      }
+      occupied.push([x1, y1, x2, y2]);
+      return true;
+    };
+
+    // Сначала резервируем места для всех видимых иконок маркеров, чтобы текст районов НИКОГДА не ложился на точки!
+    const projectedPins = [];
     for (const item of pinNodes) {
       const { loc, node } = item;
       const p = loc.category === 'underground'
         ? engine.projectUndergroundPoint(loc.x, loc.y)
         : engine.projectMapPoint(loc.x, loc.y, loc.id === 'mara-base' || loc.id === 'avangard' ? 18 : 11);
 
-      if (!p.visible || p.x < -40 || p.x > w + 40 || p.y < -40 || p.y > h + 40) {
+      if (!p.visible || p.x < -30 || p.x > rightGuard || p.y < -30 || p.y > h - 38) {
         node.style.display = 'none';
         continue;
       }
       node.style.display = 'inline-flex';
       node.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
-
-      const prio = Number(node.dataset.priority || 2);
-      const showLbl = prio === 1 || (prio === 2 && dist < 540) || (prio >= 3 && dist < 320);
-      node.classList.toggle('label-hidden', !showLbl);
+      occupied.push([p.x - 11, p.y - 11, p.x + 11, p.y + 11]);
+      projectedPins.push({ item, p, prio: Number(node.dataset.priority || 2), sel: node.classList.contains('is-selected') });
     }
 
-    // 2. Районы (прячутся только при экстремальном ближнем зуме < 160)
-    const showDist = state.layers.districts && dist > 155;
+    // Сортируем подписи маркеров по важности: выбранный > приоритет 1 > 2 > 3
+    projectedPins.sort((a, b) => (b.sel - a.sel) || (a.prio - b.prio));
+    for (const entry of projectedPins) {
+      const { item, p, prio, sel } = entry;
+      const wantLbl = sel || prio === 1 || (prio === 2 && dist < 520) || (prio >= 3 && dist < 310);
+      if (!wantLbl) {
+        item.node.classList.add('label-hidden');
+        continue;
+      }
+      const txt = item.loc.short || item.loc.name || '';
+      const lw = Math.min(176, txt.length * 6.8 + 14);
+      const inBounds = (p.x - lw * 0.5 >= 6) && (p.x + lw * 0.5 <= rightGuard - 6);
+      const ok = (sel && inBounds) || (inBounds && reserveRect(p.x - lw * 0.5, p.y + 13, p.x + lw * 0.5, p.y + 30));
+      item.node.classList.toggle('label-hidden', !ok);
+    }
+
+    // 2. Районы (автоматически уступают маркерам и никогда не обрезаются краями экрана!)
+    const showDist = state.layers.districts && dist > 165;
     for (const item of districtNodes) {
       if (!showDist) { item.node.style.display = 'none'; continue; }
-      const p = engine.projectMapPoint(item.dist.labelPos[0], item.dist.labelPos[1], 4);
-      if (!p.visible || p.x < -60 || p.x > w + 60 || p.y < -30 || p.y > h + 30) {
+      const p = engine.projectMapPoint(item.dist.labelPos[0], item.dist.labelPos[1], 5);
+      const lw = item.dist.shortName.length * 7.6 + 16;
+      if (!p.visible || p.x - lw * 0.5 < 8 || p.x + lw * 0.5 > rightGuard - 8 || p.y < 14 || p.y > h - 42) {
         item.node.style.display = 'none';
         continue;
       }
+      const ok = item.node.classList.contains('is-selected') || reserveRect(p.x - lw * 0.5, p.y - 10, p.x + lw * 0.5, p.y + 10);
+      if (!ok) { item.node.style.display = 'none'; continue; }
       item.node.style.display = 'block';
       item.node.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
     }
 
-    // 3. Мосты (показываются при приближении < 470)
+    // 3. Мосты (при приближении < 470, также без коллизий!)
     const showBridges = dist < 470;
     for (const item of bridgeNodes) {
       if (!showBridges) { item.node.style.display = 'none'; continue; }
       const p = engine.projectMapPoint(item.mx, item.my, 8);
-      if (!p.visible || p.x < -60 || p.x > w + 60 || p.y < -30 || p.y > h + 30) {
+      if (!p.visible || p.x < 10 || p.x > rightGuard - 10 || p.y < 14 || p.y > h - 42) {
+        item.node.style.display = 'none';
+        continue;
+      }
+      const lw = item.node.textContent.length * 6.2 + 12;
+      if (!reserveRect(p.x - lw * 0.5, p.y - 8, p.x + lw * 0.5, p.y + 8)) {
         item.node.style.display = 'none';
         continue;
       }

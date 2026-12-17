@@ -1,4 +1,4 @@
-// 3D WebGL движок тактической карты Юрьевска (Three.js, 100% оффлайн, без размытия на любом зуме)
+// 3D WebGL движок тактической карты Юрьевска v3 (Three.js, минималистичный архитектурный голостол, 100% оффлайн)
 (function () {
   'use strict';
 
@@ -8,118 +8,149 @@
   const MAP_SIZE = DATA.meta.size; // 1024
   const HALF = MAP_SIZE / 2;       // 512
 
-  // Темы оформления 3D-карты
+  // === ТРИ ТАКТИКО-АРХИТЕКТУРНЫЕ ТЕМЫ ===
   const THEMES = {
+    // 1. «Новый Мир» — сдержанный тактико-архитектурный минимализм (графит, стальная Ока, латунные артерии, чёткие CAD-грани)
     newworld: {
-      bg: 0x0e1620,
-      fog: 0x111c28,
-      fogDensity: 0.00040,
-      hemiSky: 0x8fb5db,
-      hemiGround: 0x1f2b38,
-      hemiInt: 1.15,
-      sunColor: 0xffe0b2,
-      sunInt: 1.38,
-      sunPos: [340, 440, 260],
-      fillColor: 0x5c98cc,
-      fillInt: 0.65,
-      terrainForest: [0.13, 0.21, 0.16],
-      terrainUrban: [0.21, 0.25, 0.30],
-      terrainMarsh: [0.14, 0.24, 0.17],
-      terrainBank: [0.16, 0.20, 0.24],
-      waterColor: 0x184366,
-      waterEmissive: 0x0b2238,
-      marshColor: 0x203b2a,
-      highwayColor: 0xf2b344,
-      highwayCasing: 0x12171d,
-      avenueColor: 0x9aa8b8,
-      avenueCasing: 0x141a21,
-      streetColor: 0x516070,
-      railColor: 0xaab8c7,
-      tramColor: 0xf7c24e,
-      bridgeDeck: 0x515f6e,
-      bridgeArch: 0xa7bbd0,
-      bldgColors: [0x946151, 0x6f7e8f, 0x617387, 0x56626e, 0x806c58],
-      bldgRoofs: [0x7d4434, 0x4f5c6b, 0x455364, 0x3f4852, 0x664d3c],
-      bldgEmissiveColor: 0xffe2a8,
-      bldgEmissiveInt: [0.88, 0.95, 1.05, 0.45, 0.72],
-      treePine: 0x1d3e2b,
-      treeLeaf: 0x285237,
-      gridColor: 0x6885a3,
-      gridOpacity: 0.24,
+      bg: 0x0a0f14,
+      fog: 0x0b1118,
+      fogDensity: 0.00038,
+      hemiSky: 0x8fb2d4,
+      hemiGround: 0x121921,
+      hemiInt: 1.05,
+      sunColor: 0xffebd0,
+      sunInt: 1.15,
+      sunPos: [360, 480, 260],
+      fillColor: 0x4c7ba6,
+      fillInt: 0.55,
+      terrainForest: [0.068, 0.095, 0.112],
+      terrainUrban: [0.095, 0.120, 0.148],
+      terrainMarsh: [0.065, 0.110, 0.105],
+      terrainBank: [0.075, 0.095, 0.115],
+      contourColor: 0x293b4d,
+      contourOpacity: 0.52,
+      waterColor: 0x091c2e,
+      waterEmissive: 0x04101c,
+      shoreColor: 0x4586b5,
+      shoreOpacity: 0.78,
+      marshColor: 0x10221e,
+      marshOpacity: 0.55,
+      highwayColor: 0xe3a745,
+      highwayCenter: 0xffe4a8,
+      highwayCasing: 0x070a0e,
+      avenueColor: 0x8ea6be,
+      avenueCasing: 0x0a0f14,
+      streetColor: 0x3b4d60,
+      railColor: 0x6e95b5,
+      tramColor: 0xf5be4f,
+      bridgeDeck: 0x6e8296,
+      bridgeArch: 0xb6cae0,
+      trafficColor: 0xffe09e,
+      // 5 стилей архитектуры (0: центр, 1: сталинки, 2: высотки/панельки, 3: промзона, 4: пригород)
+      wallColors: [0x504039, 0x3d4d5e, 0x41546b, 0x35414f, 0x44403d],
+      roofColors: [0x705144, 0x52677d, 0x5a728c, 0x445466, 0x58514c],
+      edgeColor: 0xa4cbeb,
+      edgeStrength: 0.65,
+      roofEdgeStrength: 0.86,
+      floorStrength: 0.26,
+      bldgAlpha: 1.0,
+      gridColor: 0x4c6882,
+      gridOpacity: 0.18,
+      slabColor: 0x070a0e,
     },
+    // 2. «Гугл 3D» — светлый архитектурный 3D-атлас (в духе Apple Maps / Mapbox Standard 3D)
     google: {
-      bg: 0xdbe7ef,
-      fog: 0xe4eef4,
-      fogDensity: 0.00028,
+      bg: 0xe3ecf2,
+      fog: 0xe9f0f5,
+      fogDensity: 0.00024,
       hemiSky: 0xffffff,
-      hemiGround: 0xbac7ba,
-      hemiInt: 1.22,
-      sunColor: 0xfff8eb,
-      sunInt: 1.28,
-      sunPos: [380, 520, 240],
-      fillColor: 0xaad4f5,
+      hemiGround: 0xc2ccd4,
+      hemiInt: 1.18,
+      sunColor: 0xfffaf0,
+      sunInt: 1.20,
+      sunPos: [380, 540, 240],
+      fillColor: 0xb5d6f2,
       fillInt: 0.40,
-      terrainForest: [0.76, 0.85, 0.72],
-      terrainUrban: [0.89, 0.88, 0.85],
-      terrainMarsh: [0.70, 0.82, 0.67],
-      terrainBank: [0.84, 0.83, 0.78],
-      waterColor: 0x6bb4ea,
-      waterEmissive: 0x122f47,
-      marshColor: 0xa5cca0,
-      highwayColor: 0xf5c04e,
-      highwayCasing: 0xc28f27,
+      terrainForest: [0.82, 0.87, 0.81],
+      terrainUrban: [0.91, 0.92, 0.93],
+      terrainMarsh: [0.77, 0.85, 0.78],
+      terrainBank: [0.87, 0.88, 0.87],
+      contourColor: 0xaab8c4,
+      contourOpacity: 0.45,
+      waterColor: 0x8cc3eb,
+      waterEmissive: 0x163854,
+      shoreColor: 0x5c9bd0,
+      shoreOpacity: 0.85,
+      marshColor: 0xb5d4b6,
+      marshOpacity: 0.55,
+      highwayColor: 0xf4c254,
+      highwayCenter: 0xfff3cc,
+      highwayCasing: 0xc9932c,
       avenueColor: 0xffffff,
-      avenueCasing: 0xb8bec6,
-      streetColor: 0xf4f5f6,
-      railColor: 0x7b8591,
+      avenueCasing: 0xbac4cf,
+      streetColor: 0xfbfcfd,
+      railColor: 0x7b8896,
       tramColor: 0xd97706,
-      bridgeDeck: 0xe5e7eb,
+      bridgeDeck: 0xf3f5f7,
       bridgeArch: 0x64748b,
-      bldgColors: [0xddb9a2, 0xe3e0d9, 0xd4dce4, 0xc6cdd6, 0xe2d1bd],
-      bldgRoofs: [0xc48b70, 0xc7c3ba, 0xb8c2cc, 0xadb5bf, 0xc9ab8e],
-      bldgEmissiveColor: 0x000000,
-      bldgEmissiveInt: [0, 0, 0, 0, 0],
-      treePine: 0x5c8f5c,
-      treeLeaf: 0x76ab69,
-      gridColor: 0x475569,
-      gridOpacity: 0.24,
+      trafficColor: 0xd97706,
+      wallColors: [0xe6d8ce, 0xe5e8ec, 0xdde3ea, 0xd4dae1, 0xe8e0d6],
+      roofColors: [0xd9b8a3, 0xf2f4f6, 0xeef2f6, 0xe3e7ec, 0xdfd4c6],
+      edgeColor: 0x7a8a9c,
+      edgeStrength: 0.34,
+      roofEdgeStrength: 0.48,
+      floorStrength: 0.16,
+      bldgAlpha: 1.0,
+      gridColor: 0x5c6f82,
+      gridOpacity: 0.18,
+      slabColor: 0xcad3dc,
     },
+    // 3. «Око-16» — янтарный резонансный лидар-сканер (прозрачные CAD-контуры + 3D-купола ЕЛ)
     oko: {
-      bg: 0x0a0906,
-      fog: 0x120f09,
-      fogDensity: 0.00046,
-      hemiSky: 0xe5ae52,
-      hemiGround: 0x21190c,
-      hemiInt: 0.98,
-      sunColor: 0xffcf73,
-      sunInt: 1.22,
-      sunPos: [300, 440, 260],
-      fillColor: 0x8c6222,
-      fillInt: 0.50,
-      terrainForest: [0.12, 0.10, 0.07],
-      terrainUrban: [0.18, 0.15, 0.11],
-      terrainMarsh: [0.15, 0.13, 0.08],
-      terrainBank: [0.14, 0.12, 0.08],
-      waterColor: 0x211a0f,
-      waterEmissive: 0x0e0a04,
-      marshColor: 0x2c2415,
+      bg: 0x070604,
+      fog: 0x0a0805,
+      fogDensity: 0.00044,
+      hemiSky: 0xe6ad4c,
+      hemiGround: 0x140f07,
+      hemiInt: 0.90,
+      sunColor: 0xffcd6b,
+      sunInt: 1.05,
+      sunPos: [320, 460, 260],
+      fillColor: 0x855a18,
+      fillInt: 0.42,
+      terrainForest: [0.065, 0.055, 0.038],
+      terrainUrban: [0.095, 0.078, 0.052],
+      terrainMarsh: [0.080, 0.068, 0.042],
+      terrainBank: [0.075, 0.062, 0.042],
+      contourColor: 0x75531c,
+      contourOpacity: 0.62,
+      waterColor: 0x120e07,
+      waterEmissive: 0x080602,
+      shoreColor: 0xc48b2d,
+      shoreOpacity: 0.85,
+      marshColor: 0x241c0e,
+      marshOpacity: 0.55,
       highwayColor: 0xffbc49,
-      highwayCasing: 0x18130a,
-      avenueColor: 0xb88e44,
-      avenueCasing: 0x18130a,
-      streetColor: 0x634d28,
-      railColor: 0x9e8458,
-      tramColor: 0xffd57a,
-      bridgeDeck: 0x5c4829,
-      bridgeArch: 0xe5a53e,
-      bldgColors: [0x785b30, 0x69522c, 0x5c4828, 0x4f4025, 0x6e542e],
-      bldgRoofs: [0x5e4522, 0x4d3c1f, 0x43351c, 0x3b2f19, 0x543f20],
-      bldgEmissiveColor: 0xffb940,
-      bldgEmissiveInt: [0.78, 0.85, 0.95, 0.45, 0.65],
-      treePine: 0x2c2414,
-      treeLeaf: 0x382e1a,
+      highwayCenter: 0xffe8ad,
+      highwayCasing: 0x140f07,
+      avenueColor: 0xb88c3e,
+      avenueCasing: 0x140f07,
+      streetColor: 0x59441f,
+      railColor: 0xa6834b,
+      tramColor: 0xffd77a,
+      bridgeDeck: 0x7d6030,
+      bridgeArch: 0xf0ae3c,
+      trafficColor: 0xffd982,
+      wallColors: [0x291f10, 0x241c0e, 0x2b2212, 0x1f190d, 0x261e10],
+      roofColors: [0x3d2e17, 0x332714, 0x3d2f18, 0x2c2312, 0x362a16],
+      edgeColor: 0xffb940,
+      edgeStrength: 0.95,
+      roofEdgeStrength: 1.15,
+      floorStrength: 0.30,
+      bldgAlpha: 0.84,
       gridColor: 0xe2a43b,
-      gridOpacity: 0.28,
+      gridOpacity: 0.24,
+      slabColor: 0x0a0805,
     },
   };
 
@@ -138,7 +169,6 @@
     return inside;
   }
 
-  // Выборка высоты рельефа (в мировых единицах) по координатам карты 0..1024
   function sampleTerrainY(mx, my) {
     const N = GEO.gridN;
     const fx = clamp((mx / (MAP_SIZE - 1)) * (N - 1), 0, N - 1.001);
@@ -159,129 +189,64 @@
     return new THREE.Vector3(mx - HALF, Math.max(0.05, sampleTerrainY(mx, my)) + yOffset, my - HALF);
   }
 
-  // Генерация чётких процедурных текстур фасадов + карты светящихся окон (emissiveMap)
-  function createFacadeTexture(isDay) {
-    const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 128;
-    const ctx = c.getContext('2d');
-    // Светлая нейтральная основа стен, чтобы material.color чисто задавал тон квартала без затемнения
-    ctx.fillStyle = isDay ? '#eef0f3' : '#cfd6dd';
-    ctx.fillRect(0, 0, 128, 128);
-    // Горизонтальные межэтажные пояса
-    ctx.fillStyle = isDay ? 'rgba(100,112,126,0.16)' : 'rgba(20,26,34,0.28)';
-    for (let y = 0; y < 128; y += 16) {
-      ctx.fillRect(0, y, 128, 2);
-    }
-    // Сетка оконных проёмов
-    let seed = isDay ? 1337 : 4242;
-    const rnd = () => {
-      seed = (seed * 16807) % 2147483647;
-      return (seed - 1) / 2147483646;
-    };
-    for (let row = 0; row < 8; row++) {
-      for (let col = 0; col < 8; col++) {
-        const x = col * 16 + 3;
-        const y = row * 16 + 4;
-        if (isDay) {
-          ctx.fillStyle = rnd() < 0.35 ? '#7c96ae' : '#96adc2';
-        } else {
-          ctx.fillStyle = '#25303c';
-        }
-        ctx.fillRect(x, y, 10, 9);
-      }
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.anisotropy = 4;
-    return tex;
-  }
-
-  function createWindowEmissiveTexture(litRatio) {
-    const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 128;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, 128, 128);
-    let seed = 7717;
-    const rnd = () => {
-      seed = (seed * 16807) % 2147483647;
-      return (seed - 1) / 2147483646;
-    };
-    for (let row = 0; row < 8; row++) {
-      for (let col = 0; col < 8; col++) {
-        const r = rnd();
-        if (r < litRatio) {
-          const x = col * 16 + 3;
-          const y = row * 16 + 4;
-          // Тёплый квартирный свет и редкий холодный офисный свет
-          ctx.fillStyle = r < litRatio * 0.72 ? '#ffedc2' : '#bfe2ff';
-          ctx.fillRect(x, y, 10, 9);
-        }
-      }
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.anisotropy = 4;
-    return tex;
-  }
-
-  // Создание плоской 3D-ленты дороги, плотно огибающей рельеф без провалов на склонах
-  function createRibbonMesh(points, width, yOffset, material) {
-    if (points.length < 2) return null;
-    const dense = [];
-    for (let i = 0; i < points.length - 1; i++) {
-      const a = points[i];
-      const b = points[i + 1];
-      const dist = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const steps = Math.max(1, Math.ceil(dist / 6));
-      for (let s = 0; s < steps; s++) {
-        const t = s / steps;
-        dense.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
-      }
-    }
-    dense.push(points[points.length - 1]);
-
+  // Объединение множества полилиний дорог в ОДИН быстрый BufferGeometry (1 draw call на уровень дорог!)
+  function createMergedRibbons(lines, width, yOffset, material) {
     const positions = [];
     const indices = [];
     const halfW = width * 0.5;
+    let vertOffset = 0;
 
-    for (let i = 0; i < dense.length; i++) {
-      const p = dense[i];
-      const prev = dense[Math.max(0, i - 1)];
-      const next = dense[Math.min(dense.length - 1, i + 1)];
-      let dx = next[0] - prev[0];
-      let dy = next[1] - prev[1];
-      const len = Math.hypot(dx, dy) || 1;
-      dx /= len;
-      dy /= len;
-      const nx = -dy;
-      const ny = dx;
-
-      const lx = p[0] + nx * halfW;
-      const ly = p[1] + ny * halfW;
-      const rx = p[0] - nx * halfW;
-      const ry = p[1] - ny * halfW;
-      const hy = Math.max(
-        0.35,
-        sampleTerrainY(p[0], p[1]),
-        sampleTerrainY(lx, ly),
-        sampleTerrainY(rx, ry)
-      ) + yOffset;
-
-      positions.push(lx - HALF, hy, ly - HALF);
-      positions.push(rx - HALF, hy, ry - HALF);
-
-      if (i < dense.length - 1) {
-        const base = i * 2;
-        indices.push(base, base + 2, base + 1);
-        indices.push(base + 1, base + 2, base + 3);
+    for (const points of lines) {
+      if (!points || points.length < 2) continue;
+      const dense = [];
+      for (let i = 0; i < points.length - 1; i++) {
+        const a = points[i];
+        const b = points[i + 1];
+        const dist = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const steps = Math.max(1, Math.ceil(dist / 6));
+        for (let s = 0; s < steps; s++) {
+          const t = s / steps;
+          dense.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+        }
       }
+      dense.push(points[points.length - 1]);
+
+      for (let i = 0; i < dense.length; i++) {
+        const p = dense[i];
+        const prev = dense[Math.max(0, i - 1)];
+        const next = dense[Math.min(dense.length - 1, i + 1)];
+        let dx = next[0] - prev[0];
+        let dy = next[1] - prev[1];
+        const len = Math.hypot(dx, dy) || 1;
+        dx /= len;
+        dy /= len;
+        const nx = -dy;
+        const ny = dx;
+
+        const lx = p[0] + nx * halfW;
+        const ly = p[1] + ny * halfW;
+        const rx = p[0] - nx * halfW;
+        const ry = p[1] - ny * halfW;
+        const hy = Math.max(
+          0.3,
+          sampleTerrainY(p[0], p[1]),
+          sampleTerrainY(lx, ly),
+          sampleTerrainY(rx, ry)
+        ) + yOffset;
+
+        positions.push(lx - HALF, hy, ly - HALF);
+        positions.push(rx - HALF, hy, ry - HALF);
+
+        if (i < dense.length - 1) {
+          const base = vertOffset + i * 2;
+          indices.push(base, base + 2, base + 1);
+          indices.push(base + 1, base + 2, base + 3);
+        }
+      }
+      vertOffset += dense.length * 2;
     }
 
+    if (positions.length === 0) return null;
     const geom = new THREE.BufferGeometry();
     geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geom.setIndex(indices);
@@ -291,7 +256,6 @@
     return mesh;
   }
 
-  // Полигон на плоскости Y (для воды, болот и подсветок районов)
   function createFlatPoly(pts, yLevel, material) {
     if (!pts || pts.length < 3) return null;
     const shape = new THREE.Shape();
@@ -307,6 +271,124 @@
     return mesh;
   }
 
+  // Добавляет чёткие архитектурные CAD-рёбра на геройский 3D-объект
+  function addCadEdges(mesh, color = 0x9ec4e6, opacity = 0.52) {
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(mesh.geometry, 24),
+      new THREE.LineBasicMaterial({ color, transparent: true, opacity })
+    );
+    mesh.add(edges);
+    return edges;
+  }
+
+  // === КАСТОМНЫЙ МИНИМАЛИСТИЧНЫЙ ШЕЙДЕР ЗДАНИЙ (бритвенно чёткие CAD-грани + 0% мыла на любом зуме!) ===
+  const BLDG_VERT = `
+    attribute float aStyle;
+    attribute float aHeight;
+    varying vec2 vUv;
+    varying vec3 vLocalPos;
+    varying vec3 vWorldNormal;
+    varying float vStyle;
+    varying float vHeight;
+    varying float vFogDepth;
+
+    void main() {
+      vUv = uv;
+      vLocalPos = position;
+      vStyle = aStyle;
+      vHeight = aHeight;
+
+      mat4 instMat = instanceMatrix;
+      vec4 worldPos = modelMatrix * instMat * vec4(position, 1.0);
+      mat3 normalMat = mat3(modelMatrix) * mat3(instMat);
+      vWorldNormal = normalize(normalMat * normal);
+
+      vec4 mvPos = viewMatrix * worldPos;
+      vFogDepth = -mvPos.z;
+      gl_Position = projectionMatrix * mvPos;
+    }
+  `;
+
+  const BLDG_FRAG = `
+    uniform vec3 uWallColors[5];
+    uniform vec3 uRoofColors[5];
+    uniform vec3 uEdgeColor;
+    uniform float uEdgeStrength;
+    uniform float uRoofEdgeStrength;
+    uniform float uFloorStrength;
+    uniform vec3 uSunDir;
+    uniform vec3 uSunColor;
+    uniform vec3 uHemiSky;
+    uniform vec3 uHemiGround;
+    uniform vec3 uFogColor;
+    uniform float uFogDensity;
+    uniform float uAlpha;
+
+    varying vec2 vUv;
+    varying vec3 vLocalPos;
+    varying vec3 vWorldNormal;
+    varying float vStyle;
+    varying float vHeight;
+    varying float vFogDepth;
+
+    vec3 pickColor(vec3 arr[5], int idx) {
+      if (idx == 0) return arr[0];
+      if (idx == 1) return arr[1];
+      if (idx == 2) return arr[2];
+      if (idx == 3) return arr[3];
+      return arr[4];
+    }
+
+    void main() {
+      int st = int(clamp(floor(vStyle + 0.5), 0.0, 4.0));
+      vec3 N = normalize(vWorldNormal);
+      float isRoof = smoothstep(0.55, 0.85, N.y);
+
+      vec3 baseCol = mix(pickColor(uWallColors, st), pickColor(uRoofColors, st), isRoof);
+
+      // Архитектурный мягкий свет + полусферическое освещение
+      float ndl = max(dot(N, normalize(uSunDir)), 0.0);
+      float hemi = N.y * 0.5 + 0.5;
+      vec3 light = mix(uHemiGround, uHemiSky, hemi) * 0.72 + uSunColor * ndl * 0.68;
+
+      // Мягкая контактная тень у основания зданий (чёткие уличные каньоны!)
+      float ao = mix(0.58, 1.0, smoothstep(0.0, 0.48, vLocalPos.y));
+      // Лёгкий градиент высоты для выразительности силуэта высоток
+      float heightBoost = 1.0 + clamp(vHeight / 28.0, 0.0, 0.24) * vLocalPos.y;
+      vec3 col = baseCol * light * ao * heightBoost;
+
+      // Антиалиасинговые 1-пиксельные архитектурные CAD-рёбра через экранные производные fwidth
+      vec2 edgeDist = min(vUv, 1.0 - vUv);
+      vec2 fw = max(fwidth(vUv), vec2(0.0015));
+      vec2 edgeMask2 = 1.0 - smoothstep(vec2(0.0), fw * 1.45, edgeDist);
+      float edgeMask = max(edgeMask2.x, edgeMask2.y);
+
+      // Тонкий парапетный кант по периметру крыш + деликатные вертикальные рёбра стен
+      float edgeAmt = mix(uEdgeStrength * 0.65, uRoofEdgeStrength, isRoof);
+      // Подавляем шум рёбер на экстремально далёком плане
+      float edgeFade = 1.0 - smoothstep(0.14, 0.34, max(fw.x, fw.y));
+      col = mix(col, uEdgeColor, clamp(edgeMask * edgeAmt * edgeFade, 0.0, 0.92));
+
+      // Деликатные межэтажные пояса — проявляются плавно ТОЛЬКО при близком зуме!
+      if (isRoof < 0.5 && vHeight > 4.2 && uFloorStrength > 0.01) {
+        float storyCoord = vLocalPos.y * (vHeight / 1.55);
+        float fDeriv = fwidth(storyCoord);
+        float closeFade = 1.0 - smoothstep(0.18, 0.52, fDeriv);
+        if (closeFade > 0.01) {
+          float frac = fract(storyCoord);
+          float band = 1.0 - smoothstep(0.0, max(fDeriv * 1.15, 0.04), min(frac, 1.0 - frac));
+          col = mix(col, uEdgeColor, band * uFloorStrength * closeFade * 0.55);
+        }
+      }
+
+      // Атмосферная дымка (Exp2, синхронна с Three.js scene.fog)
+      float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+      col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
+      gl_FragColor = vec4(col, uAlpha);
+    }
+  `;
+
   class Yurievsk3DEngine {
     constructor(container, callbacks) {
       this.container = container;
@@ -320,26 +402,28 @@
         grid: true,
       };
       this.selectedDistrictId = null;
+      this.heroCadEdges = [];
 
-      // Состояние орбитальной камеры (сферические координаты вокруг target на земле)
+      // Стартовый ракурс: выразительный 3D-вид на миллионный Юрьевск (изгиб Оки, Купеческий веер, Авангард, Северный массив)
       this.camState = {
-        tx: 0,
-        tz: 15,
-        dist: 660,
-        yaw: -0.22,   // радианы (0 = север вверх)
-        pitch: 0.82,  // радианы от горизонта (0.32..1.52)
+        tx: -8,
+        tz: 12,
+        dist: 650,
+        yaw: -0.24,
+        pitch: 0.78,
       };
       this.camGoal = { ...this.camState };
       this.flyActive = false;
 
       this.initScene();
       this.buildTerrain();
+      this.buildContours();
       this.buildWaterAndMarshes();
       this.buildRoadsAndRail();
+      this.buildTrafficPulses();
       this.buildBridges();
       this.buildBuildings();
       this.buildHeroLandmarks();
-      this.buildTrees();
       this.buildDistricts();
       this.buildElDomes();
       this.buildUnderground();
@@ -355,7 +439,7 @@
       const h = this.container.clientHeight || 700;
 
       this.scene = new THREE.Scene();
-      this.camera = new THREE.PerspectiveCamera(42, w / h, 4, 3400);
+      this.camera = new THREE.PerspectiveCamera(40, w / h, 4, 3400);
 
       this.renderer = new THREE.WebGLRenderer({
         antialias: true,
@@ -367,14 +451,14 @@
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.15;
+      this.renderer.toneMappingExposure = 1.12;
       this.container.appendChild(this.renderer.domElement);
 
-      this.hemiLight = new THREE.HemisphereLight(0x6c8db0, 0x161d24, 0.85);
+      this.hemiLight = new THREE.HemisphereLight(0x8fb2d4, 0x121921, 1.05);
       this.scene.add(this.hemiLight);
 
-      this.sunLight = new THREE.DirectionalLight(0xffd7a3, 1.05);
-      this.sunLight.position.set(340, 420, 260);
+      this.sunLight = new THREE.DirectionalLight(0xffebd0, 1.15);
+      this.sunLight.position.set(360, 480, 260);
       this.sunLight.castShadow = true;
       this.sunLight.shadow.mapSize.set(2048, 2048);
       this.sunLight.shadow.camera.left = -560;
@@ -386,19 +470,13 @@
       this.sunLight.shadow.bias = -0.0005;
       this.scene.add(this.sunLight);
 
-      this.fillLight = new THREE.DirectionalLight(0x4b7ea8, 0.45);
-      this.fillLight.position.set(-380, 220, -320);
+      this.fillLight = new THREE.DirectionalLight(0x4c7ba6, 0.55);
+      this.fillLight.position.set(-380, 240, -320);
       this.scene.add(this.fillLight);
 
-      // Проекционные плоскости и Raycaster
       this.raycaster = new THREE.Raycaster();
       this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -2.5);
       this.clock = new THREE.Clock();
-
-      // Кэш текстур фасадов и карты светящихся окон
-      this.texNight = createFacadeTexture(false);
-      this.texDay = createFacadeTexture(true);
-      this.texWinEmissive = createWindowEmissiveTexture(0.34);
     }
 
     buildTerrain() {
@@ -408,7 +486,6 @@
 
       const pos = geom.attributes.position;
       const colors = new Float32Array(pos.count * 3);
-      // Сохраним тип зоны каждой вершины для быстрой смены темы!
       this.terrainVertexZone = new Uint8Array(pos.count); // 0=forest, 1=urban, 2=marsh, 3=bank
 
       for (let i = 0; i < pos.count; i++) {
@@ -442,7 +519,7 @@
 
       this.terrainMat = new THREE.MeshStandardMaterial({
         vertexColors: true,
-        roughness: 0.92,
+        roughness: 0.94,
         metalness: 0.04,
         transparent: false,
         opacity: 1,
@@ -452,12 +529,10 @@
       this.terrainMesh.receiveShadow = true;
       this.scene.add(this.terrainMesh);
 
-      // Подложка-плита под картой (чистый срез земли для 3D-макета)
-      const baseBox = new THREE.Mesh(
-        new THREE.BoxGeometry(MAP_SIZE, 28, MAP_SIZE),
-        new THREE.MeshStandardMaterial({ color: 0x0e1318, roughness: 0.95 })
-      );
-      baseBox.position.y = -15.5;
+      // Строгая архитектурная плита-основание макета
+      this.slabMat = new THREE.MeshStandardMaterial({ color: 0x070a0e, roughness: 0.95 });
+      const baseBox = new THREE.Mesh(new THREE.BoxGeometry(MAP_SIZE, 26, MAP_SIZE), this.slabMat);
+      baseBox.position.y = -14.5;
       this.baseSlab = baseBox;
       this.scene.add(baseBox);
     }
@@ -470,34 +545,69 @@
         colAttr.setXYZ(i, c[0], c[1], c[2]);
       }
       colAttr.needsUpdate = true;
+      this.slabMat.color.setHex(theme.slabColor);
+    }
+
+    buildContours() {
+      // Топографические изолинии рельефа (вместо мультяшных low-poly ёлок!)
+      const c = GEO.contours;
+      if (!c || !c.length) return;
+      const positions = new Float32Array((c.length / 2) * 3);
+      let j = 0;
+      for (let i = 0; i < c.length; i += 4) {
+        const x1 = c[i], y1 = c[i + 1], x2 = c[i + 2], y2 = c[i + 3];
+        const h1 = Math.max(0.18, sampleTerrainY(x1, y1)) + 0.16;
+        const h2 = Math.max(0.18, sampleTerrainY(x2, y2)) + 0.16;
+        positions[j++] = x1 - HALF; positions[j++] = h1; positions[j++] = y1 - HALF;
+        positions[j++] = x2 - HALF; positions[j++] = h2; positions[j++] = y2 - HALF;
+      }
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      this.contourMat = new THREE.LineBasicMaterial({ color: 0x293b4d, transparent: true, opacity: 0.52 });
+      this.contourLines = new THREE.LineSegments(geom, this.contourMat);
+      this.scene.add(this.contourLines);
     }
 
     buildWaterAndMarshes() {
       this.waterGroup = new THREE.Group();
       this.waterMat = new THREE.MeshStandardMaterial({
-        color: 0x0c2438,
-        emissive: 0x051320,
+        color: 0x091c2e,
+        emissive: 0x04101c,
         roughness: 0.18,
-        metalness: 0.35,
+        metalness: 0.32,
       });
+      this.shoreMat = new THREE.LineBasicMaterial({ color: 0x4586b5, transparent: true, opacity: 0.78 });
+
+      const shorePositions = [];
       for (const wp of GEO.waterPolys) {
         const m = createFlatPoly(wp, 0.05, this.waterMat);
         if (m) {
           m.receiveShadow = true;
           this.waterGroup.add(m);
         }
+        // Чёткая светящаяся береговая кромка Оки и озёр!
+        for (let i = 0; i < wp.length; i++) {
+          const a = wp[i];
+          const b = wp[(i + 1) % wp.length];
+          shorePositions.push(a[0] - HALF, 0.22, a[1] - HALF, b[0] - HALF, 0.22, b[1] - HALF);
+        }
+      }
+      if (shorePositions.length) {
+        const sg = new THREE.BufferGeometry();
+        sg.setAttribute('position', new THREE.Float32BufferAttribute(shorePositions, 3));
+        this.waterGroup.add(new THREE.LineSegments(sg, this.shoreMat));
       }
       this.scene.add(this.waterGroup);
 
       this.marshGroup = new THREE.Group();
       this.marshMat = new THREE.MeshStandardMaterial({
-        color: 0x1a3023,
-        roughness: 0.85,
+        color: 0x10221e,
+        roughness: 0.9,
         transparent: true,
-        opacity: 0.62,
+        opacity: 0.55,
       });
       for (const mp of GEO.marshPolys) {
-        const m = createFlatPoly(mp, 0.92, this.marshMat);
+        const m = createFlatPoly(mp, 0.65, this.marshMat);
         if (m) this.marshGroup.add(m);
       }
       this.scene.add(this.marshGroup);
@@ -507,42 +617,39 @@
       this.roadsGroup = new THREE.Group();
       this.transportOverlayGroup = new THREE.Group();
 
-      const roadPolyOff = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 };
-      this.matHwCasing = new THREE.MeshStandardMaterial({ color: 0x12171d, roughness: 0.9, ...roadPolyOff });
-      this.matHwFill = new THREE.MeshStandardMaterial({ color: 0xf2b344, roughness: 0.58, emissive: 0x3b2506, ...roadPolyOff });
-      this.matAvCasing = new THREE.MeshStandardMaterial({ color: 0x141a21, roughness: 0.9, ...roadPolyOff });
-      this.matAvFill = new THREE.MeshStandardMaterial({ color: 0x9aa8b8, roughness: 0.72, ...roadPolyOff });
-      this.matStreet = new THREE.MeshStandardMaterial({ color: 0x516070, roughness: 0.85, ...roadPolyOff });
-      this.matRail = new THREE.MeshStandardMaterial({ color: 0xaab8c7, roughness: 0.5, metalness: 0.4, ...roadPolyOff });
-      this.matTram = new THREE.MeshStandardMaterial({ color: 0xf7c24e, emissive: 0x523407, roughness: 0.45, ...roadPolyOff });
+      const pOff = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 };
+      this.matStreet = new THREE.MeshBasicMaterial({ color: 0x3b4d60, ...pOff });
+      this.matAvCasing = new THREE.MeshBasicMaterial({ color: 0x0a0f14, ...pOff });
+      this.matAvFill = new THREE.MeshBasicMaterial({ color: 0x8ea6be, ...pOff });
+      this.matHwCasing = new THREE.MeshBasicMaterial({ color: 0x070a0e, ...pOff });
+      this.matHwFill = new THREE.MeshBasicMaterial({ color: 0xe3a745, ...pOff });
+      this.matHwCenter = new THREE.MeshBasicMaterial({ color: 0xffe4a8, transparent: true, opacity: 0.72, ...pOff });
+      this.matRail = new THREE.MeshBasicMaterial({ color: 0x6e95b5, ...pOff });
+      this.matTram = new THREE.MeshBasicMaterial({ color: 0xf5be4f, ...pOff });
 
-      for (const line of GEO.roads.streets) {
-        const m = createRibbonMesh(line, 2.3, 0.55, this.matStreet);
+      // Все 269 дорог слиты в 6 мгновенных батчей (с запасом высоты над склонами берегов Оки)
+      const mStreets = createMergedRibbons(GEO.roads.streets, 1.35, 0.44, this.matStreet);
+      const mAvCase = createMergedRibbons(GEO.roads.avenues, 3.6, 0.54, this.matAvCasing);
+      const mAvFill = createMergedRibbons(GEO.roads.avenues, 2.35, 0.62, this.matAvFill);
+      const mHwCase = createMergedRibbons(GEO.roads.highways, 5.6, 0.70, this.matHwCasing);
+      const mHwFill = createMergedRibbons(GEO.roads.highways, 3.9, 0.78, this.matHwFill);
+      const mHwCenter = createMergedRibbons(GEO.roads.highways, 0.55, 0.86, this.matHwCenter);
+
+      [mStreets, mAvCase, mAvFill, mHwCase, mHwFill, mHwCenter].forEach((m) => {
         if (m) this.roadsGroup.add(m);
-      }
-      for (const line of GEO.roads.avenues) {
-        const c = createRibbonMesh(line, 5.6, 0.62, this.matAvCasing);
-        const f = createRibbonMesh(line, 3.9, 0.70, this.matAvFill);
-        if (c) this.roadsGroup.add(c);
-        if (f) this.roadsGroup.add(f);
-      }
-      for (const line of GEO.roads.highways) {
-        const c = createRibbonMesh(line, 7.8, 0.76, this.matHwCasing);
-        const f = createRibbonMesh(line, 5.4, 0.85, this.matHwFill);
-        if (c) this.roadsGroup.add(c);
-        if (f) this.roadsGroup.add(f);
-      }
+      });
       this.scene.add(this.roadsGroup);
 
-      // Ж/д и трамвай №4 в переключаемом транспортном слое
-      const railMesh = createRibbonMesh(GEO.rail, 2.9, 0.90, this.matRail);
+      // Ж/д магистраль + сортировочные ветки и Трамвай №4
+      const railLines = Array.isArray(GEO.rail[0][0]) ? GEO.rail : [GEO.rail];
+      const railMesh = createMergedRibbons(railLines, 1.9, 0.92, this.matRail);
       if (railMesh) this.transportOverlayGroup.add(railMesh);
 
-      const tramMesh = createRibbonMesh(DATA.routes.tram.points, 2.3, 0.96, this.matTram);
+      const tramMesh = createMergedRibbons([DATA.routes.tram.points], 1.7, 1.02, this.matTram);
       if (tramMesh) this.transportOverlayGroup.add(tramMesh);
 
-      // Анимированный 3D-вагон трамвая №4 (маршрут Лекса Морозова!)
-      this.tramPath = DATA.routes.tram.points.map(([x, y]) => mapToWorld(x, y, 1.35));
+      // Анимированный трамвай №4 (маршрут Лекса Морозова с фиолетовым индикатором)
+      this.tramPath = DATA.routes.tram.points.map(([x, y]) => mapToWorld(x, y, 1.65));
       this.tramLens = [0];
       for (let i = 1; i < this.tramPath.length; i++) {
         this.tramLens.push(this.tramLens[i - 1] + this.tramPath[i].distanceTo(this.tramPath[i - 1]));
@@ -552,78 +659,110 @@
 
       const tramGroup = new THREE.Group();
       const tramBody = new THREE.Mesh(
-        new THREE.BoxGeometry(2.6, 2.1, 7.2),
-        new THREE.MeshStandardMaterial({ color: 0xf4b942, emissive: 0x523407, roughness: 0.35 })
+        new THREE.BoxGeometry(2.2, 1.8, 6.2),
+        new THREE.MeshBasicMaterial({ color: 0xf5be4f })
       );
-      const tramLight = new THREE.Mesh(
-        new THREE.SphereGeometry(0.9, 8, 8),
-        new THREE.MeshBasicMaterial({ color: 0xc084fc }) // Фиолетовый индикатор Изверга!
+      const tramBeacon = new THREE.Mesh(
+        new THREE.SphereGeometry(0.95, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xc084fc })
       );
-      tramLight.position.set(0, 1.4, 0);
-      tramGroup.add(tramBody, tramLight);
+      tramBeacon.position.set(0, 1.45, 0);
+      tramGroup.add(tramBody, tramBeacon);
       this.tramCar = tramGroup;
       this.transportOverlayGroup.add(tramGroup);
 
       this.scene.add(this.transportOverlayGroup);
     }
 
+    buildTrafficPulses() {
+      // Тонкие живые импульсы движения по магистралям и главным проспектам (~900 тыс. жителей!)
+      this.trafficPaths = [];
+      const pool = [...GEO.roads.highways, ...GEO.roads.avenues.slice(0, 14)];
+      for (const pts of pool) {
+        if (!pts || pts.length < 3) continue;
+        const wpts = pts.map(([x, y]) => mapToWorld(x, y, 1.05));
+        const lens = [0];
+        for (let i = 1; i < wpts.length; i++) {
+          lens.push(lens[i - 1] + wpts[i].distanceTo(wpts[i - 1]));
+        }
+        const total = lens[lens.length - 1];
+        if (total > 55) this.trafficPaths.push({ wpts, lens, total });
+      }
+
+      const COUNT = 150;
+      this.trafficAgents = [];
+      const posArr = new Float32Array(COUNT * 3);
+      for (let i = 0; i < COUNT; i++) {
+        const pi = i % this.trafficPaths.length;
+        this.trafficAgents.push({
+          pi,
+          phase: (i * 0.6180339) % 1.0,
+          speed: 18 + (i % 7) * 4.5,
+          dir: i % 2 === 0 ? 1 : -1,
+        });
+      }
+      this.trafficGeom = new THREE.BufferGeometry();
+      this.trafficGeom.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+      this.trafficMat = new THREE.PointsMaterial({
+        color: 0xffe09e,
+        size: 3.4,
+        sizeAttenuation: true,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+      });
+      this.trafficPoints = new THREE.Points(this.trafficGeom, this.trafficMat);
+      this.scene.add(this.trafficPoints);
+    }
+
     buildBridges() {
       this.bridgesGroup = new THREE.Group();
-      this.matBridgeDeck = new THREE.MeshStandardMaterial({ color: 0x3d4854, roughness: 0.7 });
-      this.matBridgeArch = new THREE.MeshStandardMaterial({ color: 0x8ea2b8, roughness: 0.45, metalness: 0.45 });
-      const pierMat = new THREE.MeshStandardMaterial({ color: 0x2c343d, roughness: 0.9 });
-      const lampMat = new THREE.MeshBasicMaterial({ color: 0xffd27d });
+      this.matBridgeDeck = new THREE.MeshStandardMaterial({ color: 0x6e8296, roughness: 0.6 });
+      this.matBridgeArch = new THREE.MeshStandardMaterial({ color: 0xb6cae0, roughness: 0.4, metalness: 0.45 });
+      const pierMat = new THREE.MeshStandardMaterial({ color: 0x26313d, roughness: 0.9 });
+      const lampMat = new THREE.MeshBasicMaterial({ color: 0xffe09e });
 
       DATA.bridges.forEach((br, idx) => {
-        const p1 = new THREE.Vector3(br.p1[0] - HALF, Math.max(2.6, sampleTerrainY(br.p1[0], br.p1[1])) + 0.6, br.p1[1] - HALF);
-        const p2 = new THREE.Vector3(br.p2[0] - HALF, Math.max(2.6, sampleTerrainY(br.p2[0], br.p2[1])) + 0.6, br.p2[1] - HALF);
+        const p1 = new THREE.Vector3(br.p1[0] - HALF, Math.max(2.4, sampleTerrainY(br.p1[0], br.p1[1])) + 0.55, br.p1[1] - HALF);
+        const p2 = new THREE.Vector3(br.p2[0] - HALF, Math.max(2.4, sampleTerrainY(br.p2[0], br.p2[1])) + 0.55, br.p2[1] - HALF);
         const mid = p1.clone().add(p2).multiplyScalar(0.5);
         const len = p1.distanceTo(p2);
         const dir = p2.clone().sub(p1);
         const yaw = Math.atan2(dir.x, dir.z);
 
         const g = new THREE.Group();
-        // Полотно моста (чуть приподнято в центре над рекой)
-        const deckY = Math.max(p1.y, p2.y) + 1.2;
-        const deck = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.1, len + 6), this.matBridgeDeck);
+        const deckY = Math.max(p1.y, p2.y) + 1.0;
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.95, len + 10), this.matBridgeDeck);
         deck.position.set(mid.x, deckY, mid.z);
         deck.rotation.y = yaw;
         deck.castShadow = true;
         deck.receiveShadow = true;
         g.add(deck);
 
-        // Опоры в воде
         for (const t of [0.28, 0.5, 0.72]) {
-          const px = p1.x + dir.x * t;
-          const pz = p1.z + dir.z * t;
-          const pier = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, deckY + 2, 8), pierMat);
-          pier.position.set(px, (deckY - 2) / 2, pz);
+          const pier = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, deckY + 2, 8), pierMat);
+          pier.position.set(p1.x + dir.x * t, (deckY - 2) / 2, p1.z + dir.z * t);
           g.add(pier);
         }
 
-        // Стальные арки на Купчинском (idx=2) и Южном (idx=4) мостах
         if (idx === 2 || idx === 4) {
           const archCurve = new THREE.QuadraticBezierCurve3(
-            new THREE.Vector3(0, 0, -len * 0.44),
-            new THREE.Vector3(0, 11.5, 0),
-            new THREE.Vector3(0, 0, len * 0.44)
+            new THREE.Vector3(0, 0, -len * 0.45),
+            new THREE.Vector3(0, 10.5, 0),
+            new THREE.Vector3(0, 0, len * 0.45)
           );
-          for (const side of [-3.1, 3.1]) {
-            const archGeom = new THREE.TubeGeometry(archCurve, 18, 0.55, 6, false);
-            const arch = new THREE.Mesh(archGeom, this.matBridgeArch);
-            arch.position.set(mid.x, deckY + 0.4, mid.z);
+          for (const side of [-2.6, 2.6]) {
+            const arch = new THREE.Mesh(new THREE.TubeGeometry(archCurve, 20, 0.48, 6, false), this.matBridgeArch);
+            arch.position.set(mid.x, deckY + 0.35, mid.z);
             arch.rotation.y = yaw;
             arch.translateX(side);
             g.add(arch);
           }
         }
 
-        // Огни фонарей вдоль пролёта
-        for (const t of [0.2, 0.5, 0.8]) {
-          const lx = p1.x + dir.x * t;
-          const lz = p1.z + dir.z * t;
-          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.65, 6, 6), lampMat);
-          orb.position.set(lx, deckY + 1.6, lz);
+        for (const t of [0.18, 0.5, 0.82]) {
+          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.55, 6, 6), lampMat);
+          orb.position.set(p1.x + dir.x * t, deckY + 1.35, p1.z + dir.z * t);
           g.add(orb);
         }
 
@@ -633,55 +772,62 @@
     }
 
     buildBuildings() {
-      // 5 InstancedMesh по архитектурным стилям (фасады со светящимися окнами + чистые крыши без текстуры окон!)
-      const byStyle = [[], [], [], [], []];
-      for (const b of GEO.buildings) {
-        byStyle[b[6] || 0].push(b);
-      }
+      // ВСЕ ~3 800 зданий миллионника в ОДНОМ InstancedMesh с бритвенным CAD-шейдером!
+      const list = GEO.buildings;
+      const count = list.length;
 
       const unitBox = new THREE.BoxGeometry(1, 1, 1);
       unitBox.translate(0, 0.5, 0);
-      this.buildingMeshes = [];
-      this.buildingSideMats = [];
-      this.buildingRoofMats = [];
 
-      const dummy = new THREE.Object3D();
-      for (let s = 0; s < 5; s++) {
-        const list = byStyle[s];
-        const sideMat = new THREE.MeshStandardMaterial({
-          color: 0x6f7e8f,
-          map: this.texNight,
-          emissive: 0xffe2a8,
-          emissiveMap: this.texWinEmissive,
-          emissiveIntensity: 0.9,
-          roughness: 0.78,
-          metalness: 0.08,
-        });
-        const roofMat = new THREE.MeshStandardMaterial({
-          color: 0x4f5c6b,
-          roughness: 0.88,
-          metalness: 0.05,
-        });
-        // Группы граней BoxGeometry: +x, -x, +y (крыша), -y (низ), +z, -z
-        const mats = [sideMat, sideMat, roofMat, roofMat, sideMat, sideMat];
-        const im = new THREE.InstancedMesh(unitBox, mats, Math.max(1, list.length));
-        im.castShadow = true;
-        im.receiveShadow = true;
-        for (let i = 0; i < list.length; i++) {
-          const [mx, my, bw, bd, bh, rot] = list[i];
-          const gy = Math.max(0.2, sampleTerrainY(mx, my)) - 0.5;
-          dummy.position.set(mx - HALF, gy, my - HALF);
-          dummy.rotation.set(0, rot, 0);
-          dummy.scale.set(bw, bh, bd);
-          dummy.updateMatrix();
-          im.setMatrixAt(i, dummy.matrix);
-        }
-        im.instanceMatrix.needsUpdate = true;
-        this.buildingMeshes.push(im);
-        this.buildingSideMats.push(sideMat);
-        this.buildingRoofMats.push(roofMat);
-        this.scene.add(im);
+      const styles = new Float32Array(count);
+      const heights = new Float32Array(count);
+      for (let i = 0; i < count; i++) {
+        heights[i] = list[i][4];
+        styles[i] = list[i][6] || 0;
       }
+      unitBox.setAttribute('aStyle', new THREE.InstancedBufferAttribute(styles, 1));
+      unitBox.setAttribute('aHeight', new THREE.InstancedBufferAttribute(heights, 1));
+
+      this.bldgUniforms = {
+        uWallColors: { value: [0, 0, 0, 0, 0].map(() => new THREE.Color()) },
+        uRoofColors: { value: [0, 0, 0, 0, 0].map(() => new THREE.Color()) },
+        uEdgeColor: { value: new THREE.Color(0x8fb8de) },
+        uEdgeStrength: { value: 0.52 },
+        uRoofEdgeStrength: { value: 0.72 },
+        uFloorStrength: { value: 0.22 },
+        uSunDir: { value: new THREE.Vector3(360, 480, 260).normalize() },
+        uSunColor: { value: new THREE.Color(0xffebd0) },
+        uHemiSky: { value: new THREE.Color(0x8fb2d4) },
+        uHemiGround: { value: new THREE.Color(0x121921) },
+        uFogColor: { value: new THREE.Color(0x0b1118) },
+        uFogDensity: { value: 0.00038 },
+        uAlpha: { value: 1.0 },
+      };
+
+      this.bldgShaderMat = new THREE.ShaderMaterial({
+        uniforms: this.bldgUniforms,
+        vertexShader: BLDG_VERT,
+        fragmentShader: BLDG_FRAG,
+        transparent: false,
+        depthWrite: true,
+        extensions: { derivatives: true },
+      });
+
+      const im = new THREE.InstancedMesh(unitBox, this.bldgShaderMat, count);
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < count; i++) {
+        const [mx, my, bw, bd, bh, rot] = list[i];
+        const gy = Math.max(0.25, sampleTerrainY(mx, my)) - 0.55;
+        dummy.position.set(mx - HALF, gy, my - HALF);
+        dummy.rotation.set(0, rot, 0);
+        dummy.scale.set(bw, bh, bd);
+        dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      im.frustumCulled = false;
+      this.buildingsMesh = im;
+      this.scene.add(im);
     }
 
     buildHeroLandmarks() {
@@ -689,98 +835,95 @@
       this.animatedBeacons = [];
       this.rotorMesh = null;
 
-      // 1. САРКОФАГ СТАДИОНА «АВАНГАРД» (368, 396) — купол + 4 дренажные вышки + багровый свет!
+      // 1. САРКОФАГ СТАДИОНА «АВАНГАРД» (368, 396) — бруталистский купол + алые кольца сдерживания + 4 башни ЕЛ
       {
         const g = new THREE.Group();
-        const pos = mapToWorld(368, 396, 0);
-        g.position.copy(pos);
+        g.position.copy(mapToWorld(368, 396, 0));
 
-        // Бетонное кольцо зоны отчуждения
+        // Круглая защитная стена периметра внутри карантинного кольца R=41.5
         const wall = new THREE.Mesh(
-          new THREE.CylinderGeometry(31, 32, 3.2, 16, 1, true),
-          new THREE.MeshStandardMaterial({ color: 0x4b535c, side: THREE.DoubleSide, roughness: 0.9 })
+          new THREE.CylinderGeometry(33, 34, 3.0, 24, 1, true),
+          new THREE.MeshStandardMaterial({ color: 0x2b343e, side: THREE.DoubleSide, roughness: 0.85 })
         );
-        wall.position.y = 1.6;
+        wall.position.y = 1.5;
+        this.heroCadEdges.push(addCadEdges(wall, 0xe05246, 0.55));
         g.add(wall);
 
-        // Октагональный свинцово-бетонный купол-саркофаг
+        // Октагональный бруталистский свинцово-бетонный купол
         const dome = new THREE.Mesh(
-          new THREE.SphereGeometry(21, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.52),
-          new THREE.MeshStandardMaterial({ color: 0x3b424a, roughness: 0.72, metalness: 0.25, flatShading: true })
+          new THREE.SphereGeometry(22, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.52),
+          new THREE.MeshStandardMaterial({ color: 0x222931, roughness: 0.65, metalness: 0.35, flatShading: true })
         );
-        dome.scale.set(1.15, 0.75, 0.95);
-        dome.castShadow = true;
+        dome.scale.set(1.12, 0.78, 0.96);
+        this.heroCadEdges.push(addCadEdges(dome, 0xe87b70, 0.68));
         g.add(dome);
 
-        // Багровое свечение прорыва из-под основания купола
-        const coreGlow = new THREE.Mesh(
-          new THREE.CylinderGeometry(22.5, 23.2, 2.2, 16),
-          new THREE.MeshBasicMaterial({ color: 0xe05246, transparent: true, opacity: 0.72 })
+        // Алое кольцо сдерживания в основании купола
+        const coreRing = new THREE.Mesh(
+          new THREE.CylinderGeometry(23.2, 23.8, 2.0, 24, 1, true),
+          new THREE.MeshBasicMaterial({ color: 0xe05246, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
         );
-        coreGlow.position.y = 1.1;
-        g.add(coreGlow);
-        this.animatedBeacons.push({ mesh: coreGlow, baseOp: 0.65, speed: 2.2 });
+        coreRing.position.y = 1.1;
+        g.add(coreRing);
+        this.animatedBeacons.push({ mesh: coreRing, baseOp: 0.72, speed: 2.2 });
 
-        // 4 дренажные башни ЕЛ по углам
-        const towerMat = new THREE.MeshStandardMaterial({ color: 0x6c7782, metalness: 0.4, roughness: 0.5 });
-        const redBeaconMat = new THREE.MeshBasicMaterial({ color: 0xff4438 });
-        for (const [dx, dz] of [[-24, -20], [24, -20], [-24, 20], [24, 20]]) {
-          const tw = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.8, 22, 6), towerMat);
-          tw.position.set(dx, 11, dz);
-          tw.castShadow = true;
+        // 4 стройные решётчатые дренажные башни ЕЛ
+        const towerMat = new THREE.MeshStandardMaterial({ color: 0x4b5968, metalness: 0.5, roughness: 0.45 });
+        const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff493d });
+        for (const [dx, dz] of [[-24, -21], [24, -21], [-24, 21], [24, 21]]) {
+          const tw = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1.55, 24, 6), towerMat);
+          tw.position.set(dx, 12, dz);
+          this.heroCadEdges.push(addCadEdges(tw, 0x9ec4e6, 0.4));
           g.add(tw);
-          const bc = new THREE.Mesh(new THREE.SphereGeometry(1.15, 8, 8), redBeaconMat);
-          bc.position.set(dx, 22.6, dz);
+          const bc = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 8), beaconMat);
+          bc.position.set(dx, 24.6, dz);
           g.add(bc);
-          this.animatedBeacons.push({ mesh: bc, pulseScale: true, speed: 3.1 });
+          this.animatedBeacons.push({ mesh: bc, pulseScale: true, speed: 3.0 });
         }
         this.heroGroup.add(g);
       }
 
-      // 2. ЗМЕИНЫЙ ЯР И ХРАМ ОЧИЩЕНИЯ ГОСПОДНЕГО (524, 582) — городище 972 г. + золотой купол!
+      // 2. ЗМЕИНЫЙ ЯР И ХРАМ ОЧИЩЕНИЯ ГОСПОДНЕГО (524, 582)
       {
         const g = new THREE.Group();
-        const pos = mapToWorld(524, 582, 0);
-        g.position.copy(pos);
+        g.position.copy(mapToWorld(524, 582, 0));
 
-        // Белокаменная стена древнего городища
         const fort = new THREE.Mesh(
-          new THREE.CylinderGeometry(18, 20, 4.2, 12, 1, true),
-          new THREE.MeshStandardMaterial({ color: 0xc9c2b2, side: THREE.DoubleSide, roughness: 0.85 })
+          new THREE.CylinderGeometry(17.5, 19.5, 4.0, 10, 1, true),
+          new THREE.MeshStandardMaterial({ color: 0xbfb8a8, side: THREE.DoubleSide, roughness: 0.8 })
         );
-        fort.position.y = 2.1;
-        fort.castShadow = true;
+        fort.position.y = 2.0;
+        this.heroCadEdges.push(addCadEdges(fort, 0xf2d9a0, 0.5));
         g.add(fort);
 
-        // Храм Очищения
         const body = new THREE.Mesh(
-          new THREE.BoxGeometry(10, 11, 10),
-          new THREE.MeshStandardMaterial({ color: 0xded9cc, roughness: 0.78 })
+          new THREE.BoxGeometry(9.5, 11.5, 9.5),
+          new THREE.MeshStandardMaterial({ color: 0xd9d4c7, roughness: 0.72 })
         );
-        body.position.y = 5.5;
-        body.castShadow = true;
+        body.position.y = 5.75;
+        this.heroCadEdges.push(addCadEdges(body, 0xffffff, 0.45));
         g.add(body);
 
         const drum = new THREE.Mesh(
-          new THREE.CylinderGeometry(3.2, 3.5, 5.5, 10),
-          new THREE.MeshStandardMaterial({ color: 0xded9cc, roughness: 0.78 })
+          new THREE.CylinderGeometry(3.0, 3.3, 5.8, 10),
+          new THREE.MeshStandardMaterial({ color: 0xd9d4c7, roughness: 0.72 })
         );
-        drum.position.y = 13.5;
+        drum.position.y = 14.0;
         g.add(drum);
 
         const dome = new THREE.Mesh(
-          new THREE.SphereGeometry(3.8, 12, 10),
-          new THREE.MeshStandardMaterial({ color: 0xe6b44c, emissive: 0x422d07, metalness: 0.72, roughness: 0.28 })
+          new THREE.SphereGeometry(3.6, 12, 10),
+          new THREE.MeshStandardMaterial({ color: 0xebb84d, emissive: 0x523708, metalness: 0.72, roughness: 0.25 })
         );
-        dome.scale.set(1, 1.25, 1);
-        dome.position.y = 18.2;
+        dome.scale.set(1, 1.28, 1);
+        dome.position.y = 18.8;
         g.add(dome);
 
         const spire = new THREE.Mesh(
-          new THREE.ConeGeometry(0.4, 5.5, 6),
-          new THREE.MeshStandardMaterial({ color: 0xf4cb67, metalness: 0.8, roughness: 0.2 })
+          new THREE.ConeGeometry(0.35, 6.2, 6),
+          new THREE.MeshStandardMaterial({ color: 0xf7cf6d, metalness: 0.8, roughness: 0.2 })
         );
-        spire.position.y = 23.8;
+        spire.position.y = 24.8;
         g.add(spire);
         this.heroGroup.add(g);
       }
@@ -788,237 +931,228 @@
       // 3. БАЗА «МАРА» — ФИЛИАЛ №4 «НОВОГО МИРА» (922, 768)
       {
         const g = new THREE.Group();
-        const pos = mapToWorld(922, 768, 0);
-        g.position.copy(pos);
+        g.position.copy(mapToWorld(922, 768, 0));
 
-        // Бетонная площадка комплекса
         const pad = new THREE.Mesh(
           new THREE.CylinderGeometry(58, 60, 1.2, 6),
-          new THREE.MeshStandardMaterial({ color: 0x2d353e, roughness: 0.9 })
+          new THREE.MeshStandardMaterial({ color: 0x1b232c, roughness: 0.9 })
         );
         pad.position.y = 0.4;
-        pad.receiveShadow = true;
+        this.heroCadEdges.push(addCadEdges(pad, 0x6ea8d6, 0.55));
         g.add(pad);
 
-        // Двойной гексагональный периметр + 6 угловых вышек
-        const wallMat = new THREE.MeshStandardMaterial({ color: 0x5c6773, side: THREE.DoubleSide, roughness: 0.8 });
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0x455362, side: THREE.DoubleSide, roughness: 0.8 });
         const outerWall = new THREE.Mesh(new THREE.CylinderGeometry(57, 57, 3.6, 6, 1, true), wallMat);
         outerWall.position.y = 1.8;
+        this.heroCadEdges.push(addCadEdges(outerWall, 0x7dd3fc, 0.5));
         g.add(outerWall);
 
         for (let i = 0; i < 6; i++) {
           const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
           const tx = Math.cos(a) * 56;
           const tz = Math.sin(a) * 56;
-          const tw = new THREE.Mesh(new THREE.BoxGeometry(3.2, 9.5, 3.2), wallMat);
-          tw.position.set(tx, 4.75, tz);
+          const tw = new THREE.Mesh(new THREE.BoxGeometry(3.0, 9.8, 3.0), wallMat);
+          tw.position.set(tx, 4.9, tz);
+          this.heroCadEdges.push(addCadEdges(tw, 0x7dd3fc, 0.55));
           g.add(tw);
-          const l = new THREE.Mesh(new THREE.SphereGeometry(0.85, 6, 6), new THREE.MeshBasicMaterial({ color: 0x7dd3fc }));
-          l.position.set(tx, 10.2, tz);
+          const l = new THREE.Mesh(new THREE.SphereGeometry(0.8, 6, 6), new THREE.MeshBasicMaterial({ color: 0x7dd3fc }));
+          l.position.set(tx, 10.5, tz);
           g.add(l);
         }
 
-        // Корпуса 1–7 отделов и НИИ (фасады со светящимися окнами + чистая бетонная кровля)
-        const hqSide = new THREE.MeshStandardMaterial({
-          color: 0x6f8296,
-          map: this.texNight,
-          emissive: 0xbfe2ff,
-          emissiveMap: this.texWinEmissive,
-          emissiveIntensity: 0.85,
-          roughness: 0.65,
-        });
-        const hqRoof = new THREE.MeshStandardMaterial({ color: 0x455260, roughness: 0.85 });
-        const hqMat = [hqSide, hqSide, hqRoof, hqRoof, hqSide, hqSide];
+        const hqMat = new THREE.MeshStandardMaterial({ color: 0x3a4959, roughness: 0.65 });
         const specs = [
-          [0, -4, 22, 16, 15],     // Главный корпус ГУНМ / 1-й отдел
-          [-24, -14, 15, 11, 10],  // 3-й отдел (НИИ)
-          [24, -12, 16, 11, 11],   // 2-й отдел (ВБ)
-          [-22, 16, 18, 12, 8.5],  // Казармы 6-го отдела (СБР)
-          [20, 18, 16, 10, 9.5],   // Сектор 7-го отдела
-          [0, -28, 20, 9, 8],      // Гаражи «Щитов»
+          [0, -4, 22, 16, 16],
+          [-24, -14, 15, 11, 10.5],
+          [24, -12, 16, 11, 11.5],
+          [-22, 16, 18, 12, 9],
+          [20, 18, 16, 10, 10],
+          [0, -28, 20, 9, 8.5],
         ];
         for (const [bx, bz, bw, bd, bh] of specs) {
           const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), hqMat);
           m.position.set(bx, bh / 2 + 0.8, bz);
-          m.castShadow = true;
-          m.receiveShadow = true;
+          this.heroCadEdges.push(addCadEdges(m, 0x9cc4e4, 0.65));
           g.add(m);
         }
 
-        // 2 белых радарных купола «Око»
         const domeMat = new THREE.MeshStandardMaterial({ color: 0xdce6f0, roughness: 0.4 });
         for (const [rx, rz] of [[-12, -26], [14, -26]]) {
-          const rd = new THREE.Mesh(new THREE.SphereGeometry(4.2, 12, 10), domeMat);
-          rd.position.set(rx, 4.5, rz);
+          const rd = new THREE.Mesh(new THREE.SphereGeometry(4.0, 12, 10), domeMat);
+          rd.position.set(rx, 4.4, rz);
           g.add(rd);
         }
 
-        // Вертолётная площадка + чёрный Ми-8 «Сапсан»
         const heliPad = new THREE.Mesh(
-          new THREE.CylinderGeometry(11, 11, 0.4, 24),
-          new THREE.MeshStandardMaterial({ color: 0x20272e, roughness: 0.85 })
+          new THREE.CylinderGeometry(10.5, 10.5, 0.4, 24),
+          new THREE.MeshStandardMaterial({ color: 0x161d24, roughness: 0.85 })
         );
         heliPad.position.set(0, 1.1, 30);
         g.add(heliPad);
 
         const heliRing = new THREE.Mesh(
-          new THREE.RingGeometry(8.2, 9.4, 24),
-          new THREE.MeshBasicMaterial({ color: 0xe2a43b, side: THREE.DoubleSide })
+          new THREE.RingGeometry(8.0, 9.2, 24),
+          new THREE.MeshBasicMaterial({ color: 0xe3a745, side: THREE.DoubleSide })
         );
         heliRing.rotation.x = -Math.PI / 2;
-        heliRing.position.set(0, 1.35, 30);
+        heliRing.position.set(0, 1.38, 30);
         g.add(heliRing);
 
         const heliBody = new THREE.Mesh(
-          new THREE.BoxGeometry(3.2, 2.8, 9.5),
-          new THREE.MeshStandardMaterial({ color: 0x181c20, roughness: 0.45, metalness: 0.4 })
+          new THREE.BoxGeometry(3.0, 2.6, 9.0),
+          new THREE.MeshStandardMaterial({ color: 0x1b2229, roughness: 0.4, metalness: 0.45 })
         );
-        heliBody.position.set(0, 3.0, 30);
+        heliBody.position.set(0, 2.9, 30);
         g.add(heliBody);
         const rotor = new THREE.Mesh(
-          new THREE.BoxGeometry(13.5, 0.25, 0.7),
-          new THREE.MeshStandardMaterial({ color: 0x8ea0b2 })
+          new THREE.BoxGeometry(13.0, 0.25, 0.65),
+          new THREE.MeshStandardMaterial({ color: 0xa2b6ca })
         );
-        rotor.position.set(0, 4.8, 30);
+        rotor.position.set(0, 4.6, 30);
         this.rotorMesh = rotor;
         g.add(rotor);
 
-        // Полупрозрачный купол Стабилизаторов Реальности
         const shield = new THREE.Mesh(
-          new THREE.SphereGeometry(62, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
-          new THREE.MeshBasicMaterial({ color: 0x52b778, transparent: true, opacity: 0.08, wireframe: true })
+          new THREE.SphereGeometry(62, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+          new THREE.MeshBasicMaterial({ color: 0x52b778, transparent: true, opacity: 0.11, wireframe: true })
         );
         g.add(shield);
-
         this.heroGroup.add(g);
       }
 
-      // 4. КЛУБ «КАРТЫ И КОСТИ» (568, 512) — старый театр с колоннадой и золотым светом
+      // 4. КЛУБ «КАРТЫ И КОСТИ» (568, 512)
       {
         const g = new THREE.Group();
         g.position.copy(mapToWorld(568, 512, 0));
         const hall = new THREE.Mesh(
-          new THREE.BoxGeometry(15, 9.5, 19),
-          new THREE.MeshStandardMaterial({ color: 0x705844, roughness: 0.72 })
+          new THREE.BoxGeometry(13, 9.5, 16),
+          new THREE.MeshStandardMaterial({ color: 0x574435, roughness: 0.72 })
         );
         hall.position.y = 4.75;
-        hall.castShadow = true;
+        this.heroCadEdges.push(addCadEdges(hall, 0xe8b95a, 0.65));
         g.add(hall);
         const roof = new THREE.Mesh(
-          new THREE.ConeGeometry(12, 4.5, 4),
-          new THREE.MeshStandardMaterial({ color: 0x9e7a3c, metalness: 0.35, roughness: 0.5 })
+          new THREE.ConeGeometry(10.5, 4.2, 4),
+          new THREE.MeshStandardMaterial({ color: 0x8f6e33, metalness: 0.35, roughness: 0.5 })
         );
         roof.rotation.y = Math.PI / 4;
-        roof.position.y = 11.7;
+        roof.position.y = 11.6;
         g.add(roof);
-        const sign = new THREE.Mesh(
-          new THREE.BoxGeometry(9, 1.6, 0.8),
-          new THREE.MeshBasicMaterial({ color: 0xe6b85c })
-        );
-        sign.position.set(0, 7.6, 9.8);
+        const sign = new THREE.Mesh(new THREE.BoxGeometry(8, 1.4, 0.7), new THREE.MeshBasicMaterial({ color: 0xf2c25e }));
+        sign.position.set(0, 7.6, 8.3);
         g.add(sign);
         this.heroGroup.add(g);
       }
 
-      // 5. ГОРБОЛЬНИЦА №1 ИМ. КУПЧИНА (554, 418) — П-образный казематный корпус
+      // 5. ГОРБОЛЬНИЦА №1 ИМ. КУПЧИНА (554, 418)
       {
         const g = new THREE.Group();
         g.position.copy(mapToWorld(554, 418, 0));
-        const mat = new THREE.MeshStandardMaterial({ color: 0x8a5244, roughness: 0.82 });
-        const main = new THREE.Mesh(new THREE.BoxGeometry(20, 9, 7), mat);
-        main.position.set(0, 4.5, -5);
-        const w1 = new THREE.Mesh(new THREE.BoxGeometry(6, 8.5, 14), mat);
-        w1.position.set(-7, 4.25, 2);
-        const w2 = new THREE.Mesh(new THREE.BoxGeometry(6, 8.5, 14), mat);
-        w2.position.set(7, 4.25, 2);
-        [main, w1, w2].forEach((m) => { m.castShadow = true; g.add(m); });
+        const mat = new THREE.MeshStandardMaterial({ color: 0x6e4338, roughness: 0.8 });
+        const parts = [
+          [0, 4.8, -5, 18, 9.6, 6],
+          [-6.5, 4.5, 1.5, 5.2, 9.0, 12],
+          [6.5, 4.5, 1.5, 5.2, 9.0, 12],
+        ];
+        for (const [x, y, z, w, h, d] of parts) {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+          m.position.set(x, y, z);
+          this.heroCadEdges.push(addCadEdges(m, 0xc79282, 0.5));
+          g.add(m);
+        }
         this.heroGroup.add(g);
       }
 
-      // 6. ТЭЦ-2 (776, 366) — 2 огромные градирни + полосатая труба!
+      // 6. ТЭЦ-2 (776, 366)
       {
         const g = new THREE.Group();
         g.position.copy(mapToWorld(776, 366, 0));
-        const ctMat = new THREE.MeshStandardMaterial({ color: 0x7b848e, roughness: 0.85 });
-        for (const [cx, cz] of [[-9, -5], [9, -5]]) {
-          const ct = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 7.8, 17, 14), ctMat);
+        const ctMat = new THREE.MeshStandardMaterial({ color: 0x566270, roughness: 0.85 });
+        for (const [cx, cz] of [[-8.5, -4], [8.5, -4]]) {
+          const ct = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 7.4, 17, 14), ctMat);
           ct.position.set(cx, 8.5, cz);
-          ct.castShadow = true;
+          this.heroCadEdges.push(addCadEdges(ct, 0x9ab4cc, 0.42));
           g.add(ct);
         }
         const stack = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.1, 2.2, 34, 10),
-          new THREE.MeshStandardMaterial({ color: 0x9c4840, roughness: 0.75 })
+          new THREE.CylinderGeometry(1.0, 2.1, 35, 10),
+          new THREE.MeshStandardMaterial({ color: 0x8f453e, roughness: 0.75 })
         );
-        stack.position.set(0, 17, 10);
-        stack.castShadow = true;
+        stack.position.set(0, 17.5, 9);
         g.add(stack);
         this.heroGroup.add(g);
       }
 
-      // 7. ХИМКОМБИНАТ (246, 468) — заводской корпус + 6 химрезервуаров + трубы
+      // 7. ХИМКОМБИНАТ (246, 468)
       {
         const g = new THREE.Group();
         g.position.copy(mapToWorld(246, 468, 0));
-        const indMat = new THREE.MeshStandardMaterial({ color: 0x4b5560, roughness: 0.8 });
-        const tankMat = new THREE.MeshStandardMaterial({ color: 0x9aa6b2, metalness: 0.35, roughness: 0.45 });
-        const hall = new THREE.Mesh(new THREE.BoxGeometry(24, 9, 14), indMat);
-        hall.position.set(-4, 4.5, -8);
-        hall.castShadow = true;
+        const indMat = new THREE.MeshStandardMaterial({ color: 0x3b4652, roughness: 0.8 });
+        const tankMat = new THREE.MeshStandardMaterial({ color: 0x8a99a8, metalness: 0.35, roughness: 0.45 });
+        const hall = new THREE.Mesh(new THREE.BoxGeometry(21, 8.5, 12), indMat);
+        hall.position.set(-3, 4.25, -7);
+        this.heroCadEdges.push(addCadEdges(hall, 0x8fb0cc, 0.45));
         g.add(hall);
         for (let r = 0; r < 2; r++) {
           for (let c = 0; c < 3; c++) {
-            const tk = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 7.5, 12), tankMat);
-            tk.position.set(-10 + c * 9, 3.75, 7 + r * 9);
-            tk.castShadow = true;
+            const tk = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.0, 7.2, 12), tankMat);
+            tk.position.set(-9 + c * 8, 3.6, 6 + r * 8);
             g.add(tk);
           }
         }
-        const ch = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.8, 28, 8), indMat);
-        ch.position.set(13, 14, -8);
+        const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.7, 29, 8), indMat);
+        ch.position.set(12, 14.5, -7);
         g.add(ch);
         this.heroGroup.add(g);
       }
 
-      // 8. ЗАБРОШЕННЫЙ АЭРОДРОМ ИМ. ВОРОНОВА (232, 134) — бетонная ВПП + 4 арочных ангара
+      // 8. ЗАБРОШЕННЫЙ АЭРОДРОМ ИМ. ВОРОНОВА (232, 134) — ВПП + рулёжная дорожка + 4 ангара
       {
         const g = new THREE.Group();
-        g.position.copy(mapToWorld(232, 134, 0.35));
+        g.position.copy(mapToWorld(232, 134, 0.45));
         g.rotation.y = -0.36;
         const rwy = new THREE.Mesh(
-          new THREE.BoxGeometry(12, 0.4, 125),
-          new THREE.MeshStandardMaterial({ color: 0x3b4249, roughness: 0.92 })
+          new THREE.BoxGeometry(10.5, 0.4, 126),
+          new THREE.MeshStandardMaterial({ color: 0x262e36, roughness: 0.9 })
         );
+        this.heroCadEdges.push(addCadEdges(rwy, 0x7c95ad, 0.55));
         g.add(rwy);
-        const stripeMat = new THREE.MeshBasicMaterial({ color: 0xd0d6dc });
+        const taxi = new THREE.Mesh(
+          new THREE.BoxGeometry(3.2, 0.35, 108),
+          new THREE.MeshStandardMaterial({ color: 0x2f3942, roughness: 0.9 })
+        );
+        taxi.position.set(-10.5, 0, 0);
+        g.add(taxi);
+        const stripeMat = new THREE.MeshBasicMaterial({ color: 0xdce4ec });
         for (let z = -52; z <= 52; z += 14) {
-          const st = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 6), stripeMat);
+          const st = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.5, 5.5), stripeMat);
           st.position.set(0, 0.1, z);
           g.add(st);
         }
-        const hangMat = new THREE.MeshStandardMaterial({ color: 0x5c6670, roughness: 0.8 });
-        for (const z of [-36, -12, 12, 36]) {
-          const h = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 13, 10, 1, false, 0, Math.PI), hangMat);
+        const hangMat = new THREE.MeshStandardMaterial({ color: 0x45515e, roughness: 0.8 });
+        for (const z of [-34, -11, 12, 35]) {
+          const h = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 11, 10, 1, false, 0, Math.PI), hangMat);
           h.rotation.z = Math.PI / 2;
           h.rotation.y = Math.PI / 2;
-          h.position.set(-16, 0.2, z);
+          h.position.set(-18.5, 0.2, z);
+          this.heroCadEdges.push(addCadEdges(h, 0x8fb0cc, 0.45));
           g.add(h);
         }
         this.heroGroup.add(g);
       }
 
-      // 9. ЮЖНЫЙ РЕЧНОЙ ПОРТ (544, 748) — 4 портальных крана у Оки!
+      // 9. ЮЖНЫЙ РЕЧНОЙ ПОРТ (544, 748) — бетонная причальная стенка + 4 портальных крана
       {
         const g = new THREE.Group();
         g.position.copy(mapToWorld(544, 748, 0));
-        const craneMat = new THREE.MeshStandardMaterial({ color: 0xc97d32, roughness: 0.6, metalness: 0.35 });
+        const craneMat = new THREE.MeshStandardMaterial({ color: 0xd48435, roughness: 0.55, metalness: 0.4 });
         for (let i = 0; i < 4; i++) {
           const cg = new THREE.Group();
-          cg.position.set(-18 + i * 13, 0, -10 + i * 6);
+          cg.position.set(-16 + i * 11.5, 0, -9 + i * 5.5);
           cg.rotation.y = 0.65;
-          const mast = new THREE.Mesh(new THREE.BoxGeometry(2.2, 16, 2.2), craneMat);
+          const mast = new THREE.Mesh(new THREE.BoxGeometry(1.8, 16, 1.8), craneMat);
           mast.position.y = 8;
-          const boom = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.4, 18), craneMat);
+          const boom = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.2, 17), craneMat);
           boom.position.set(0, 15.5, 5);
           boom.rotation.x = -0.35;
           cg.add(mast, boom);
@@ -1027,69 +1161,32 @@
         this.heroGroup.add(g);
       }
 
-      // 10. «ПЕПЕЛЬНАЯ КОТЕЛЬНАЯ» (408, 698) — база секты «Пепельное Сердце»
+      // 10. «ПЕПЕЛЬНАЯ КОТЕЛЬНАЯ» (408, 698)
       {
         const g = new THREE.Group();
         g.position.copy(mapToWorld(408, 698, 0));
         const bh = new THREE.Mesh(
-          new THREE.BoxGeometry(14, 7.5, 11),
-          new THREE.MeshStandardMaterial({ color: 0x352b2c, roughness: 0.9 })
+          new THREE.BoxGeometry(12, 7.2, 9.5),
+          new THREE.MeshStandardMaterial({ color: 0x332628, roughness: 0.85 })
         );
-        bh.position.y = 3.75;
+        bh.position.y = 3.6;
+        this.heroCadEdges.push(addCadEdges(bh, 0xe05246, 0.6));
         const chim = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.0, 1.7, 21, 8),
-          new THREE.MeshStandardMaterial({ color: 0x473638, roughness: 0.9 })
+          new THREE.CylinderGeometry(0.85, 1.5, 22, 8),
+          new THREE.MeshStandardMaterial({ color: 0x453234, roughness: 0.85 })
         );
-        chim.position.set(5, 10.5, -3);
+        chim.position.set(4.5, 11, -2.5);
         const ember = new THREE.Mesh(
-          new THREE.SphereGeometry(1.6, 8, 8),
+          new THREE.SphereGeometry(1.45, 8, 8),
           new THREE.MeshBasicMaterial({ color: 0xe05246 })
         );
-        ember.position.set(5, 21.8, -3);
+        ember.position.set(4.5, 22.8, -2.5);
         this.animatedBeacons.push({ mesh: ember, pulseScale: true, speed: 2.5 });
         g.add(bh, chim, ember);
         this.heroGroup.add(g);
       }
 
       this.scene.add(this.heroGroup);
-    }
-
-    buildTrees() {
-      const pines = [];
-      const leaves = [];
-      for (const t of GEO.trees) {
-        if (t[3] === 0) pines.push(t);
-        else leaves.push(t);
-      }
-
-      const pineGeo = new THREE.ConeGeometry(2.8, 9.5, 5);
-      pineGeo.translate(0, 4.75, 0);
-      this.matPine = new THREE.MeshStandardMaterial({ color: 0x142a1e, roughness: 0.95, flatShading: true });
-      const imPine = new THREE.InstancedMesh(pineGeo, this.matPine, Math.max(1, pines.length));
-
-      const leafGeo = new THREE.DodecahedronGeometry(3.2, 0);
-      leafGeo.translate(0, 4.2, 0);
-      this.matLeaf = new THREE.MeshStandardMaterial({ color: 0x1d3a27, roughness: 0.92, flatShading: true });
-      const imLeaf = new THREE.InstancedMesh(leafGeo, this.matLeaf, Math.max(1, leaves.length));
-
-      const dummy = new THREE.Object3D();
-      pines.forEach(([mx, my, sc], i) => {
-        dummy.position.set(mx - HALF, Math.max(0.4, sampleTerrainY(mx, my)) - 0.3, my - HALF);
-        dummy.rotation.set(0, (i * 1.7) % 6.28, 0);
-        dummy.scale.set(sc, sc, sc);
-        dummy.updateMatrix();
-        imPine.setMatrixAt(i, dummy.matrix);
-      });
-      leaves.forEach(([mx, my, sc], i) => {
-        dummy.position.set(mx - HALF, Math.max(0.4, sampleTerrainY(mx, my)) - 0.3, my - HALF);
-        dummy.rotation.set(0, (i * 2.3) % 6.28, 0);
-        dummy.scale.set(sc, sc * 0.9, sc);
-        dummy.updateMatrix();
-        imLeaf.setMatrixAt(i, dummy.matrix);
-      });
-      imPine.instanceMatrix.needsUpdate = true;
-      imLeaf.instanceMatrix.needsUpdate = true;
-      this.scene.add(imPine, imLeaf);
     }
 
     buildDistricts() {
@@ -1106,13 +1203,13 @@
           const steps = Math.max(1, Math.ceil(dist / 14));
           for (let s = 0; s < steps; s++) {
             const t = s / steps;
-            pts3.push(mapToWorld(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 1.9));
+            pts3.push(mapToWorld(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 1.8));
           }
         }
         if (pts3.length) pts3.push(pts3[0].clone());
         const geom = new THREE.BufferGeometry().setFromPoints(pts3);
         const col = new THREE.Color(d.color);
-        const mat = new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.72 });
+        const mat = new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.55 });
         const line = new THREE.Line(geom, mat);
         this.districtsGroup.add(line);
         this.districtOutlines.set(d.id, { line, mat, baseColor: col });
@@ -1142,10 +1239,10 @@
 
         const ring = new THREE.Mesh(
           new THREE.RingGeometry(src.radius * 0.78, src.radius * 0.84, 36),
-          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false })
+          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false })
         );
         ring.rotation.x = -Math.PI / 2;
-        ring.position.set(pos.x, pos.y + 0.8, pos.z);
+        ring.position.set(pos.x, pos.y + 0.9, pos.z);
 
         this.elGroup.add(dome, ring);
         this.elPulses.push({ dome, baseOp: src.damper ? 0.14 : 0.22 });
@@ -1155,7 +1252,6 @@
     }
 
     buildUnderground() {
-      // Настоящий 3D-подземный ярус НИЖНЕГО ГОРОДА на глубине y = -12..-18!
       this.undergroundGroup = new THREE.Group();
 
       for (const path of DATA.undergroundPaths) {
@@ -1164,18 +1260,17 @@
         const curve = new THREE.CatmullRomCurve3(pts3);
         const col = new THREE.Color(path.color);
         const tube = new THREE.Mesh(
-          new THREE.TubeGeometry(curve, 40, path.id === 'ug-metro' ? 4.2 : 2.9, 8, false),
+          new THREE.TubeGeometry(curve, 40, path.id === 'ug-metro' ? 4.0 : 2.8, 8, false),
           new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.96, depthTest: false })
         );
         tube.renderOrder = 15;
         this.undergroundGroup.add(tube);
 
-        // Вертикальные световые шахты к поверхности для наглядной привязки
         for (const p of [pts3[0], pts3[pts3.length - 1]]) {
           const topY = Math.max(1, sampleTerrainY(p.x + HALF, p.z + HALF));
           const shaft = new THREE.Mesh(
             new THREE.CylinderGeometry(0.85, 0.85, topY - depth, 6),
-            new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.62, depthTest: false })
+            new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.65, depthTest: false })
           );
           shaft.renderOrder = 14;
           shaft.position.set(p.x, (topY + depth) / 2, p.z);
@@ -1183,10 +1278,9 @@
         }
       }
 
-      // Сводчатый подземный зал Станции «Нулевая» (466, 476)
       const hall = new THREE.Mesh(
         new THREE.BoxGeometry(24, 8.5, 12),
-        new THREE.MeshBasicMaterial({ color: 0xd8b4fe, transparent: true, opacity: 0.94, depthTest: false })
+        new THREE.MeshBasicMaterial({ color: 0xd8b4fe, transparent: true, opacity: 0.95, depthTest: false })
       );
       hall.renderOrder = 16;
       hall.position.set(466 - HALF, -15, 476 - HALF);
@@ -1198,13 +1292,13 @@
 
     buildGrid() {
       this.gridGroup = new THREE.Group();
-      this.gridMat = new THREE.LineBasicMaterial({ color: 0x58718a, transparent: true, opacity: 0.22 });
+      this.gridMat = new THREE.LineBasicMaterial({ color: 0x4c6882, transparent: true, opacity: 0.18 });
       const step = MAP_SIZE / 8;
       const pts = [];
       for (let i = 0; i <= 8; i++) {
         const p = i * step - HALF;
-        pts.push(new THREE.Vector3(p, 0.9, -HALF), new THREE.Vector3(p, 0.9, HALF));
-        pts.push(new THREE.Vector3(-HALF, 0.9, p), new THREE.Vector3(HALF, 0.9, p));
+        pts.push(new THREE.Vector3(p, 0.95, -HALF), new THREE.Vector3(p, 0.95, HALF));
+        pts.push(new THREE.Vector3(-HALF, 0.95, p), new THREE.Vector3(HALF, 0.95, p));
       }
       const g = new THREE.BufferGeometry().setFromPoints(pts);
       this.gridGroup.add(new THREE.LineSegments(g, this.gridMat));
@@ -1225,23 +1319,23 @@
       }
       if (!points || points.length === 0) return;
 
-      const dotMat = new THREE.MeshBasicMaterial({ color: 0xe2a43b });
+      const dotMat = new THREE.MeshBasicMaterial({ color: 0xe3a745 });
       const pts3 = [];
       for (const [mx, my] of points) {
         const v = mapToWorld(mx, my, 3.2);
         pts3.push(v);
-        const sph = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 10), dotMat);
+        const sph = new THREE.Mesh(new THREE.SphereGeometry(2.5, 10, 10), dotMat);
         sph.position.copy(v);
         this.rulerGroup.add(sph);
       }
       if (pts3.length >= 2) {
-        const lineMat = new THREE.LineBasicMaterial({ color: 0xe2a43b });
+        const lineMat = new THREE.LineBasicMaterial({ color: 0xe3a745 });
         const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts3), lineMat);
         this.rulerGroup.add(line);
       }
     }
 
-    // === УПРАВЛЕНИЕ ТЕМОЙ И СЛОЯМИ ===
+    // === ПЕРЕКЛЮЧЕНИЕ ТЕМ И СЛОЁВ ===
     applyTheme(name) {
       const t = THEMES[name] || THEMES.newworld;
       this.themeName = name;
@@ -1258,11 +1352,19 @@
       this.fillLight.intensity = t.fillInt;
 
       this.recolorTerrain(t);
+      if (this.contourMat) {
+        this.contourMat.color.setHex(t.contourColor);
+        this.contourMat.opacity = t.contourOpacity;
+      }
       this.waterMat.color.setHex(t.waterColor);
       this.waterMat.emissive.setHex(t.waterEmissive);
+      this.shoreMat.color.setHex(t.shoreColor);
+      this.shoreMat.opacity = t.shoreOpacity;
       this.marshMat.color.setHex(t.marshColor);
+      this.marshMat.opacity = t.marshOpacity;
 
       this.matHwFill.color.setHex(t.highwayColor);
+      this.matHwCenter.color.setHex(t.highwayCenter);
       this.matHwCasing.color.setHex(t.highwayCasing);
       this.matAvFill.color.setHex(t.avenueColor);
       this.matAvCasing.color.setHex(t.avenueCasing);
@@ -1271,25 +1373,34 @@
       this.matTram.color.setHex(t.tramColor);
       this.matBridgeDeck.color.setHex(t.bridgeDeck);
       this.matBridgeArch.color.setHex(t.bridgeArch);
+      this.trafficMat.color.setHex(t.trafficColor);
+      this.trafficMat.opacity = name === 'google' ? 0.52 : 0.82;
 
-      const isDay = name === 'google';
-      this.buildingSideMats.forEach((m, i) => {
-        m.color.setHex(t.bldgColors[i]);
-        m.emissive.setHex(t.bldgEmissiveColor);
-        m.emissiveIntensity = t.bldgEmissiveInt[i];
-        m.map = isDay ? this.texDay : this.texNight;
-        m.needsUpdate = true;
-      });
-      this.buildingRoofMats.forEach((m, i) => {
-        m.color.setHex(t.bldgRoofs[i]);
-        m.needsUpdate = true;
-      });
-      this.matHwFill.emissive.setHex(isDay ? 0x000000 : (name === 'oko' ? 0x4a2f05 : 0x3b2506));
-      this.matPine.color.setHex(t.treePine);
-      this.matLeaf.color.setHex(t.treeLeaf);
+      // Обновляем униформы минималистичного CAD-шейдера всех 3 800 зданий мгновенно!
+      for (let i = 0; i < 5; i++) {
+        this.bldgUniforms.uWallColors.value[i].setHex(t.wallColors[i]);
+        this.bldgUniforms.uRoofColors.value[i].setHex(t.roofColors[i]);
+      }
+      this.bldgUniforms.uEdgeColor.value.setHex(t.edgeColor);
+      this.bldgUniforms.uEdgeStrength.value = t.edgeStrength;
+      this.bldgUniforms.uRoofEdgeStrength.value = t.roofEdgeStrength;
+      this.bldgUniforms.uFloorStrength.value = t.floorStrength;
+      this.bldgUniforms.uSunDir.value.set(...t.sunPos).normalize();
+      this.bldgUniforms.uSunColor.value.setHex(t.sunColor);
+      this.bldgUniforms.uHemiSky.value.setHex(t.hemiSky);
+      this.bldgUniforms.uHemiGround.value.setHex(t.hemiGround);
+      this.bldgUniforms.uFogColor.value.setHex(t.fog);
+      this.bldgUniforms.uFogDensity.value = t.fogDensity;
+
+      const xray = this.layers.underground;
+      const alpha = xray ? 0.28 : t.bldgAlpha;
+      this.bldgUniforms.uAlpha.value = alpha;
+      this.bldgShaderMat.transparent = alpha < 0.99;
+      this.bldgShaderMat.depthWrite = !xray;
+      this.bldgShaderMat.needsUpdate = true;
+
       this.gridMat.color.setHex(t.gridColor);
       this.gridMat.opacity = t.gridOpacity;
-
       this.elGroup.visible = this.layers.el || name === 'oko';
     }
 
@@ -1301,44 +1412,49 @@
       this.gridGroup.visible = this.layers.grid;
       this.undergroundGroup.visible = this.layers.underground;
 
-      // Рентген-срез поверхности при включении Нижнего Города!
       const xray = this.layers.underground;
       this.terrainMat.transparent = xray;
       this.terrainMat.opacity = xray ? 0.30 : 1.0;
       this.terrainMat.depthWrite = !xray;
       this.terrainMat.needsUpdate = true;
       this.baseSlab.visible = !xray;
+
+      const t = THEMES[this.themeName] || THEMES.newworld;
+      const alpha = xray ? 0.28 : t.bldgAlpha;
+      this.bldgUniforms.uAlpha.value = alpha;
+      this.bldgShaderMat.transparent = alpha < 0.99;
+      this.bldgShaderMat.depthWrite = !xray;
+      this.bldgShaderMat.needsUpdate = true;
     }
 
     setSelectedDistrict(id) {
       this.selectedDistrictId = id;
       for (const [did, obj] of this.districtOutlines.entries()) {
         const sel = did === id;
-        obj.mat.color.copy(sel ? new THREE.Color(0xe2a43b) : obj.baseColor);
-        obj.mat.opacity = sel ? 1.0 : 0.68;
+        obj.mat.color.copy(sel ? new THREE.Color(0xe3a745) : obj.baseColor);
+        obj.mat.opacity = sel ? 1.0 : 0.55;
       }
     }
 
-    // === КАМЕРА И ПРЕСЕТЫ ===
-    flyTo(mx, my, targetDist = 230, targetPitch = null) {
+    flyTo(mx, my, targetDist = 220, targetPitch = null) {
       this.camGoal.tx = mx - HALF;
       this.camGoal.tz = my - HALF;
-      this.camGoal.dist = clamp(targetDist, 60, 980);
+      this.camGoal.dist = clamp(targetDist, 55, 980);
       if (targetPitch !== null) this.camGoal.pitch = clamp(targetPitch, 0.34, 1.52);
       this.flyActive = true;
     }
 
     setPreset(preset) {
       if (preset === '3d') {
-        this.camGoal.pitch = 0.78;
-        this.camGoal.yaw = -0.22;
+        this.camGoal.pitch = 0.76;
+        this.camGoal.yaw = -0.24;
         this.flyActive = true;
       } else if (preset === '2d') {
-        this.camGoal.pitch = 1.52; // Почти вертикальный вид сверху!
+        this.camGoal.pitch = 1.52;
         this.camGoal.yaw = 0;
         this.flyActive = true;
       } else if (preset === 'reset') {
-        this.camGoal = { tx: 0, tz: 15, dist: 660, yaw: -0.22, pitch: 0.82 };
+        this.camGoal = { tx: -8, tz: 12, dist: 650, yaw: -0.24, pitch: 0.78 };
         this.flyActive = true;
       } else if (preset === 'north') {
         this.camGoal.yaw = 0;
@@ -1347,7 +1463,7 @@
     }
 
     zoomBy(factor) {
-      this.camGoal.dist = clamp(this.camGoal.dist / factor, 55, 1080);
+      this.camGoal.dist = clamp(this.camGoal.dist / factor, 50, 1080);
       this.flyActive = true;
     }
 
@@ -1362,7 +1478,6 @@
       this.camera.updateMatrixWorld();
     }
 
-    // Проекция мировой точки (mx, my, yOff) на экранные пиксели для бритвенно чётких HTML-подписей!
     projectMapPoint(mx, my, yOff = 10) {
       const v = mapToWorld(mx, my, yOff);
       v.project(this.camera);
@@ -1410,17 +1525,13 @@
       return Math.hypot(p2.x - p1.x, p2.y - p1.y);
     }
 
-    // === ВВОД МЫШИ И ТАЧА ===
     setupControls() {
       const dom = this.renderer.domElement;
       dom.addEventListener('contextmenu', (e) => e.preventDefault());
 
-      let dragMode = null; // 'pan' | 'orbit'
+      let dragMode = null;
       let moved = false;
-      let startX = 0;
-      let startY = 0;
-      let lastX = 0;
-      let lastY = 0;
+      let startX = 0, startY = 0, lastX = 0, lastY = 0;
       const pointers = new Map();
       let lastPinch = null;
 
@@ -1453,7 +1564,7 @@
           const pts = [...pointers.values()];
           const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
           if (lastPinch && d > 0) {
-            this.camState.dist = clamp(this.camState.dist * (lastPinch / d), 55, 1080);
+            this.camState.dist = clamp(this.camState.dist * (lastPinch / d), 50, 1080);
             this.camGoal.dist = this.camState.dist;
           }
           lastPinch = d;
@@ -1469,11 +1580,10 @@
 
         if (dragMode === 'orbit') {
           this.camState.yaw -= dx * 0.0065;
-          this.camState.pitch = clamp(this.camState.pitch + dy * 0.0055, 0.30, 1.53);
+          this.camState.pitch = clamp(this.camState.pitch + dy * 0.0055, 0.28, 1.53);
           this.camGoal.yaw = this.camState.yaw;
           this.camGoal.pitch = this.camState.pitch;
         } else if (dragMode === 'pan') {
-          // Панорамирование по плоскости земли в координатах текущего поворота камеры
           const panSpeed = this.camState.dist * 0.00125;
           const cos = Math.cos(this.camState.yaw);
           const sin = Math.sin(this.camState.yaw);
@@ -1506,8 +1616,8 @@
 
       dom.addEventListener('wheel', (e) => {
         e.preventDefault();
-        const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-        this.camGoal.dist = clamp(this.camGoal.dist / factor, 55, 1080);
+        const factor = e.deltaY < 0 ? 1.16 : 1 / 1.16;
+        this.camGoal.dist = clamp(this.camGoal.dist / factor, 50, 1080);
         this.flyActive = true;
       }, { passive: false });
 
@@ -1523,7 +1633,7 @@
     }
 
     updateAnimations(dt, elapsed) {
-      // Движение трамвая №4 (туда-обратно по маршруту)
+      // Движение трамвая №4
       if (this.tramCar && this.tramTotalLen > 0) {
         this.tramProgress = (this.tramProgress + dt * 22) % (this.tramTotalLen * 2);
         const d = this.tramProgress <= this.tramTotalLen
@@ -1540,12 +1650,32 @@
         this.tramCar.rotation.y = Math.atan2(dir.x, dir.z);
       }
 
-      // Вращение винта Ми-8 «Сапсан» на Базе «Мара»
+      // Живой поток импульсов трафика по главным магистралям и набережным
+      if (this.trafficAgents && this.trafficPaths.length) {
+        const pos = this.trafficGeom.attributes.position.array;
+        for (let i = 0; i < this.trafficAgents.length; i++) {
+          const ag = this.trafficAgents[i];
+          const path = this.trafficPaths[ag.pi];
+          ag.phase = (ag.phase + (dt * ag.speed * ag.dir) / path.total + 1.0) % 1.0;
+          const dist = ag.phase * path.total;
+          let seg = 0;
+          const lens = path.lens;
+          while (seg < lens.length - 2 && lens[seg + 1] < dist) seg++;
+          const sl = Math.max(0.001, lens[seg + 1] - lens[seg]);
+          const t = (dist - lens[seg]) / sl;
+          const a = path.wpts[seg];
+          const b = path.wpts[seg + 1];
+          pos[i * 3] = a.x + (b.x - a.x) * t;
+          pos[i * 3 + 1] = a.y + (b.y - a.y) * t;
+          pos[i * 3 + 2] = a.z + (b.z - a.z) * t;
+        }
+        this.trafficGeom.attributes.position.needsUpdate = true;
+      }
+
       if (this.rotorMesh) {
         this.rotorMesh.rotation.y += dt * 4.5;
       }
 
-      // Пульсация маяков «Авангарда» и «Пепельной котельной»
       for (const b of this.animatedBeacons) {
         const p = 0.5 + 0.5 * Math.sin(elapsed * b.speed);
         if (b.pulseScale) {
@@ -1556,7 +1686,6 @@
         }
       }
 
-      // Лёгкое дыхание куполов ЕЛ
       if (this.elGroup.visible) {
         const wave = 0.85 + 0.25 * Math.sin(elapsed * 1.8);
         for (const item of this.elPulses) {
